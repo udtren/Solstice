@@ -112,6 +112,29 @@ in `docs/agent/versioning.md` ("Releasing").
   the feature document wins in a conflict.
 - When behavior or architecture changes, update both the relevant user document
   and agent document in the same change. Keep README links valid.
+- A local docs hub renders these sources for reading (user decision,
+  2026-11-29). Its repository is `C:\Users\udtre\Projects\docs-hub`, and it is
+  served on the LAN at `http://192.168.1.22:8080/`. It is a generated copy,
+  not a second editable source:
+  - Edit documentation only in this repository. Never edit
+    `content/krita/` in the docs hub; an import script deletes and rebuilds it.
+  - The user refreshes the hub manually. Do not run its import script, and do
+    not commit or push to the docs-hub repository. After changing
+    documentation, state in the task report that the docs hub needs a refresh.
+  - The hub can be stale. For Solstice documentation, prefer the files in
+    this repository. Use the hub for cross-project search and for other
+    projects' documents: `/llms.txt` is the entry point,
+    `/krita/llms-full.txt` holds every Solstice page in one file, and any page
+    URL followed by `index.md` returns that page as Markdown.
+  - The import covers `docs/` and this file. Tell the user when a document is
+    added elsewhere, because it will not reach the hub until the hub's
+    `sources.json` lists it.
+  - Keep documents importable: start each file with one `# Heading` (it
+    becomes the page title), link between documents with relative paths that
+    include `.md`, keep images in this repository and reference them with
+    relative paths, do not put both `README.md` and `index.md` in one folder,
+    and write `{{<` or `{{%` only inside code. A `type` key in frontmatter is
+    kept but appears as `doc_type` on the hub.
 
 ## Agent technical document index
 
