@@ -4118,3 +4118,18 @@ Format: `## YYYY-MM-DD <kind>: <subject>`, then what changed and the sources.
 - The recorder half of U-2026W46-01 (`08aca5ef2d`) emits
   `<font color=''>` while paused; give it the normal text colour when it is
   adopted.
+
+## 2026-11-29 restructuring: local docs hub renders the documentation
+
+- The user set up a docs hub (Hugo + OINK) on the LAN that renders the
+  documentation of several projects, Solstice included. It is the "future
+  site" that `AGENTS.md` anticipated: a generated copy, refreshed by the
+  user, never a second editable source. The rules are in `AGENTS.md`,
+  Documentation organization.
+- The hub's import needs a few things from the sources: one `# Heading` at
+  the top of each file, relative `.md` links between documents, and no
+  `README.md` beside an `index.md` in one folder. A `type` key in
+  frontmatter is kept but renamed to `doc_type` on the hub, because Hugo
+  uses `type` to pick the page layout.
+- Not done: the existing documents were not edited to fit; they imported
+  with no broken link between documents.
