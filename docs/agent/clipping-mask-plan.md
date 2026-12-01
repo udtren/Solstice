@@ -154,8 +154,9 @@ the details against Deif Lou's notes before implementation.
   turned the other off.)
 - A clipped layer with no base (the lowest layer of its parent) renders as an
   ordinary layer. The docker marks it as invalid. This is an open decision.
-- A hidden clipped layer is skipped. If the base is hidden, the whole run is
-  hidden, as in Photoshop.
+- A hidden clipped layer is skipped. Originally a hidden base hid the whole
+  run, as in Photoshop; since 2026-12-01 hidden layers take no part in
+  clipping (see [Phase 5](#phase-5-hidden-layers-take-no-part-2026-12-01)).
 - A group layer can be a base (user decision). Its projection is the base
   pixels, as with any other layer.
 - Out of scope for the first phase: clipped groups, a pass-through group as
@@ -583,6 +584,97 @@ Results (2026-10-27, Windows):
 - The 15 `libs/image` regression tests pass.
 - Not checked: Flatten Layer with a clipped group,
   and opening a PSD made in Photoshop or CSP.
+
+## Phase 5: hidden layers take no part (2026-12-01)
+
+User request (2026-12-01): a clipped layer above a hidden layer or group
+disappeared, because the hidden layer was its base. Hidden layers are now
+left out of clipping.
+
+- **Rule.** A hidden layer (`visible(false)` is false) is neither clipped
+  nor a base, and a run continues across it. A clipped layer clips to the
+  nearest visible non-clipped layer below; with none, it renders unclipped.
+  Hiding a base moves its run to the next visible non-clipped layer below.
+- **Leaf tree** (`kis_projection_leaf.cpp`). `isClippedNode()` and
+  `canBeClipBase()` require visibility; the run scans use
+  `skipClipIgnoredForward()` / `Backward()`, which skip selection masks and
+  hidden layers. Every node must keep one place in the tree, so a hidden
+  layer between the base and the last visible clipped layer is a child of
+  the stack (`clipBaseAcrossHiddenNode()`, `clipBaseOfStackChild()`); it is
+  not composited there. The stack's children are therefore all adjacent
+  non-mask siblings from the base to `lastOfClipRun()`. Hidden layers after
+  the last visible clipped layer stay with the parent.
+  `isClipStackMember()` is still true only for the base and the visible
+  clipped layers, so Merge Down and Merge Selected do not treat a hidden
+  layer as a member.
+- **A hidden pass-through group is not skipped**; it ends a run as a
+  visible one does. Its children are leaves of its parent, so it cannot
+  sit inside a stack.
+- **Refresh.** `KisNodePropertyListCommand` adds `KisLayer::clipRunBounds()`
+  to its update rect when visibility changes, as for clipping.
+  `clipRunBounds()` now crosses hidden layers and includes the extent of
+  each visited layer's stack device: a stack that went out of use keeps its
+  last pixels, and they must be refreshed when a change brings it back.
+  Other visibility paths (Layer Comps, scripts) refresh the whole image
+  themselves; `KisBaseNode::setVisible()` alone refreshes nothing, as before.
+- **A layer that leaves or splits a stack** (user report, 2026-12-01: hiding
+  the last clipped layer of a run did not update the canvas; creating a new
+  empty layer below clipped layers also left the old clipped result on canvas
+  until hide/show). A merge walker composites lower siblings from their
+  projections and never descends into them, so once a
+  changed/removed/inserted/moved layer ends up outside a surviving stack
+  below it, that stack kept its old pixels. Shared internal helpers in
+  `libs/image/commands/KisClipStackRefresh_p.h` (`staleClipBaseBelow()`,
+  `dirtyStaleClipBaseForInsertedNode()`, `insertionAffectsClipRun()`) find
+  the nearest visible non-clipped layer below whose clip stack is still
+  active with a different projection parent than the updated node, and dirty
+  it only in that case (avoiding redundant double-updates when the node stays
+  in the same projection parent). Used by `KisNodePropertyListCommand`,
+  `KisImageCommand::UpdateTarget::update()` (layer removal / add-undo),
+  `KisImageLayerAddCommand::redo()`, `KisImageLayerRemoveCommand::undo()`,
+  `KisImageLayerMoveCommand` (cross-parent moves),
+  `KisBatchUpdateLayerModificationCommand`, and `KisNodeJugglerCompressed`
+  (cross-parent drag-and-drop and duplicate layer). In addition,
+  `KisLayerManager::addLayerCommon()` now forces `updateImage = true` when
+  `insertionAffectsClipRun()` is true, because even an empty paint/group/
+  vector/brush-stroke/clipping layer changes which base clips the run above
+  it (or starts a new clip stack). For same-parent moves,
+  `KisBaseRectsWalker::visitSubtreeTopToBottom()` now still descends into
+  `KisClipStackLayer` children under `NoFilthyMode` (keeping `NoFilthyMode`
+  so real child `KisGroupLayer`s are not re-entered). This also fixes
+  unclipping, deleting, inserting into, or reordering layers around a clip
+  run that stays in use (pre-existing since 0.6.0).
+- **PSD.** Export still writes the `clipping` byte from `isClipped()`.
+  Photoshop clips to the layer below whether it is visible or not, so a
+  document that relies on a skipped hidden layer looks different there.
+  Not converted.
+
+Results (2026-12-01, Windows, `_build`):
+
+- `KisClippingTest` passes all 25 cases.
+  `testChangeOfLeavingLayerRefreshesStack` (hide/show, unclip/clip, and
+  middle-layer split with undo; each result equal to a full refresh),
+  `testHiddenPassThroughGroupBreaksRun` (leaf order in both directions and
+  unclipped rendering), `testStructureCommandsRefreshClipStack` (remove last
+  clipped layer below visible or hidden sibling, add/remove splitting layer,
+  same-parent and cross-parent moves, each with undo and compared against
+  full refresh), and `testEmptyLayerInsertedIntoClipRun` (inserting an empty
+  paint layer between a hidden group and clipped layers, painting on it, and
+  undoing) are covered. `testHiddenBaseHidesRun` is replaced by
+  `testHiddenBaseMovesRunToNextVisibleLayer`;
+  `testHiddenLayersInsideRunAreSkipped` (hidden group, hidden layer and
+  hidden clipped layer inside a run: leaf order in both directions, pixels
+  equal to the scene without them, incremental update) and
+  `testVisibilityChangeRefreshesRun` (the visibility property with undo,
+  each result equal to a full refresh) are new.
+- `kis_projection_leaf_test`, `kis_walkers_test`, `kis_async_merger_test`,
+  `kis_group_layer_test`, `kis_layer_test`, `kis_image_test`,
+  `kis_image_commands_test`, `kis_layer_style_projection_plane_test` and
+  `KisGpuProjectionTest` pass (10/10).
+- Not verified: an interactive check in Solstice, Instant Preview,
+  isolate mode on a hidden layer inside a run, and whether
+  `testVisibilityChangeRefreshesRun` fails without the stack extent in
+  `clipRunBounds()`.
 
 ## Open questions
 

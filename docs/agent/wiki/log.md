@@ -4133,3 +4133,39 @@ Format: `## YYYY-MM-DD <kind>: <subject>`, then what changed and the sources.
   uses `type` to pick the page layout.
 - Not done: the existing documents were not edited to fit; they imported
   with no broken link between documents.
+
+## 2026-12-01 ingest: Clipping Mask skips hidden layers
+
+- User request: a clipped layer above a hidden layer or group vanished,
+  because the hidden layer was its base. Hidden layers now take no part
+  in clipping; the rule, the leaf tree shape and the tests are in
+  [clipping-mask-plan.md](../clipping-mask-plan.md#phase-5-hidden-layers-take-no-part-2026-12-01).
+- Every node needs exactly one place in the projection leaf tree. A node
+  that a structure skips cannot simply be left out: the hidden layers
+  inside a run became children of the clip stack, where they are not
+  composited. A hidden pass-through group cannot move there (its children
+  are leaves of its parent), so it still ends a run.
+- A structure that depends on a property needs that property in the
+  refresh rect of `KisNodePropertyListCommand`: visibility now adds
+  `KisLayer::clipRunBounds()`, like clipping and inherit alpha. A clip
+  stack device that went out of use keeps its last pixels, so the rect
+  also covers its extent.
+- In this Git Bash tool a quoted heredoc that contains an apostrophe
+  fails with "unexpected EOF"; write scripts with the file tools instead.
+- A merge walker never descends into the lower siblings of its start node:
+  it composites them from their projections. `setDirty()` on a node that
+  has just left or split a clip stack (or any structure the leaf tree builds)
+  leaves that structure stale; dirty a node inside the surviving stack when
+  the updated node sits outside it (`KisClipStackRefresh_p.h`). This applies
+  not only to `KisNodePropertyListCommand`, but also to layer add, remove,
+  batch modification, cross-parent move (`KisImageLayerMoveCommand`,
+  `KisNodeJugglerCompressed`), and empty-layer creation
+  (`KisLayerManager::addLayerCommon()` otherwise passes `updateImage = false`
+  even when the new empty layer steals or splits a clip run above it); and
+  same-parent moves (`KisRefreshSubtreeWalker` in `NoFilthyMode`) must still
+  descend into `KisClipStackLayer` children. A test that compares only with a
+  full refresh after `setVisible()` does not see this: go through the
+  commands (both redo and undo) and compare the incremental result
+  (`testChangeOfLeavingLayerRefreshesStack`,
+  `testStructureCommandsRefreshClipStack`,
+  `testEmptyLayerInsertedIntoClipRun`).

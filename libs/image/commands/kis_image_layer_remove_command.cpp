@@ -9,6 +9,7 @@
 #include <klocalizedstring.h>
 #include "kis_image.h"
 #include "kis_image_layer_remove_command_impl.h"
+#include "KisClipStackRefresh_p.h"
 
 
 KisImageLayerRemoveCommand::KisImageLayerRemoveCommand(KisImageWSP image,
@@ -71,6 +72,7 @@ void KisImageLayerRemoveCommand::undo()
         if (!image) {
             return;
         }
+        KisClipStackRefresh::dirtyStaleClipBaseForInsertedNode(m_node, image->bounds());
         image->refreshGraphAsync(m_node, image->bounds());
     }
 }

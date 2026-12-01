@@ -7,6 +7,7 @@
 
 #include "kis_image_commands.h"
 #include "kis_image.h"
+#include "KisClipStackRefresh_p.h"
 
 #include <klocalizedstring.h>
 
@@ -80,6 +81,7 @@ void KisImageLayerAddCommand::redo()
     }
 
     if (m_doRedoUpdates) {
+        KisClipStackRefresh::dirtyStaleClipBaseForInsertedNode(m_layer, image->bounds());
         m_layer->setDirty(image->bounds());
     }
 }

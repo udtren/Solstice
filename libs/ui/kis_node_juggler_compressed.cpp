@@ -16,6 +16,7 @@
 #include "kis_processing_applicator.h"
 #include "commands/kis_image_layer_move_command.h"
 #include "commands/kis_image_layer_add_command.h"
+#include "commands/KisClipStackRefresh_p.h"
 #include "kis_signal_compressor.h"
 #include "kis_command_utils.h"
 #include "kis_layer_utils.h"
@@ -71,22 +72,26 @@ struct MoveNodeStruct {
         return result;
     }
 
-    void doRedoUpdates() {
+    void doRedoUpdates()
+    {
         if (oldParent && !suppressOldParentRefresh) {
             image->refreshGraphAsync(oldParent, KisProjectionUpdateFlag::NoFilthy);
         }
 
         if (newParent && oldParent != newParent) {
+            KisClipStackRefresh::dirtyStaleClipBaseForInsertedNode(node, image->bounds());
             node->setDirty(image->bounds());
         }
     }
 
-    void doUndoUpdates() {
+    void doUndoUpdates()
+    {
         if (newParent && !suppressNewParentRefresh) {
             image->refreshGraphAsync(newParent, KisProjectionUpdateFlag::NoFilthy);
         }
 
         if (oldParent && oldParent != newParent) {
+            KisClipStackRefresh::dirtyStaleClipBaseForInsertedNode(node, image->bounds());
             node->setDirty(image->bounds());
         }
     }

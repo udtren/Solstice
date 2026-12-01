@@ -7,6 +7,7 @@
 
 #include <kis_image.h>
 #include <kis_node.h>
+#include "KisClipStackRefresh_p.h"
 
 KisBatchUpdateLayerModificationCommand::KisBatchUpdateLayerModificationCommand(KisImageWSP image,
                                                                                RecipeSP recipe,
@@ -49,11 +50,10 @@ void KisBatchUpdateLayerModificationCommand::redo()
         }
         m_recipe->removedNodesUpdateTargets.clear();
 
-        for (auto it = m_recipe->nodesToAdd.begin();
-             it != m_recipe->nodesToAdd.end();
-             ++it) {
-
-            if (!it->doRedoUpdates) continue;
+        for (auto it = m_recipe->nodesToAdd.begin(); it != m_recipe->nodesToAdd.end(); ++it) {
+            if (!it->doRedoUpdates)
+                continue;
+            KisClipStackRefresh::dirtyStaleClipBaseForInsertedNode(it->node, image->bounds());
             it->node->setDirty(image->bounds());
         }
     }
@@ -90,11 +90,10 @@ void KisBatchUpdateLayerModificationCommand::undo()
         }
         m_recipe->addedNodesUpdateTargets.clear();
 
-        for (auto it = m_recipe->nodesToRemove.begin();
-             it != m_recipe->nodesToRemove.end();
-             ++it) {
-
-            if (!it->doUndoUpdates) continue;
+        for (auto it = m_recipe->nodesToRemove.begin(); it != m_recipe->nodesToRemove.end(); ++it) {
+            if (!it->doUndoUpdates)
+                continue;
+            KisClipStackRefresh::dirtyStaleClipBaseForInsertedNode(it->node, image->bounds());
             image->refreshGraphAsync(it->node, image->bounds());
         }
     }

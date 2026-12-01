@@ -32,9 +32,12 @@ All of these can be undone.
   clipped.
 - Each clipped layer keeps its own blend mode and opacity. The base's blend
   mode and opacity apply to the base and all of its clipped layers together.
-- Hiding the base also hides its clipped layers. A transparency mask on the
-  base also clips the layers above it.
-- A clipped layer with nothing below it is shown normally.
+- Hidden layers take no part in clipping. A clipped layer clips to the
+  nearest *visible* layer below that is not clipped itself, so a hidden
+  layer or group between a clipped layer and its base changes nothing.
+  Hiding the base moves its clipped layers to the next visible layer below.
+- A transparency mask on the base also clips the layers above it.
+- A clipped layer with nothing visible below it is shown normally.
 - A layer cannot use clipping and inherit alpha at the same time: switching
   one on switches the other off. Inherit alpha works as before.
 
@@ -57,9 +60,13 @@ than Normal and opacity below 100% may look different after merging.
   layers unclipped.
 - PSD files keep clipping in both directions: Photoshop's clipped layers
   open as clipped layers, and clipped layers are saved as Photoshop's
-  clipping. Photoshop ignores a clipped group.
+  clipping. Photoshop ignores a clipped group. Photoshop does not skip
+  hidden layers: there, a clipped layer above a hidden layer is hidden too.
 
 ## Current limitations
+
+- A hidden pass-through group is not skipped: a clipped layer directly
+  above it is shown normally.
 
 - A layer style on the base applies only to the base, not to its clipped
   layers.
