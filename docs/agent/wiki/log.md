@@ -4169,3 +4169,11 @@ Format: `## YYYY-MM-DD <kind>: <subject>`, then what changed and the sources.
   (`testChangeOfLeavingLayerRefreshesStack`,
   `testStructureCommandsRefreshClipStack`,
   `testEmptyLayerInsertedIntoClipRun`).
+
+## 2026-12-01 ingest: Solstice 1.2.2 released
+
+- Regular GitHub Release `v1.2.2` at `4ad00d2c3aab` (run 46577223132, first
+  attempt passed); record:
+  [1.2.2 release verification](history/release-1.2.2.md).
+- A fix release changes only the version and release link on the website
+  (tidalboxstudio-web #49, #50).
