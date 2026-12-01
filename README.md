@@ -57,7 +57,7 @@ features Solstice adds are described in its [user guides](docs/README.md).
 
 ## Contents
 
-- [What's new in 1.2.1](#whats-new-in-121)
+- [What's new in 1.2.2](#whats-new-in-122)
 - [Highlights](#highlights)
   - [New Features](#new-features)
   - [Ported Plugins](#ported-plugins)
@@ -70,17 +70,25 @@ features Solstice adds are described in its [user guides](docs/README.md).
 - [Supported environment](#supported-environment)
 - [Relationship to Krita](#relationship-to-krita)
 
-## What's new in 1.2.1
+## What's new in 1.2.2
 
-[Solstice 1.2.1](https://github.com/udtren/Solstice/releases/tag/v1.2.1) adds the [Docker Tray](docs/docker-tray.md): right-click on
+[Solstice 1.2.2](https://github.com/udtren/Solstice/releases/tag/v1.2.2) fixes
+[Clipping Mask](docs/clipping-mask.md): hidden layers take no part in
+clipping, so a clipped layer above a hidden layer or group clips to the
+nearest visible layer below instead of disappearing, and the canvas is
+redrawn when hiding, unclipping, adding, removing or moving a layer changes
+what the layers below it clip.
+
+It builds on [1.2.1](https://github.com/udtren/Solstice/releases/tag/v1.2.1),
+which added the [Docker Tray](docs/docker-tray.md): right-click on
 the canvas with a painting tool, or press its shortcut, and the dockers you
 choose open at the cursor in columns, each with its own size, including
 dockers hidden in the main window. Resize them by dragging on the tray. It
 also keeps the [HueSVC](docs/quick-access.md) popup open when its shortcut
 is pressed while a pen hovers over the canvas.
 
-It builds on [1.2.0](https://github.com/udtren/Solstice/releases/tag/v1.2.0),
-which added [Vector Brush Strokes](docs/vector-brush-strokes.md): the brush
+Before it, [1.2.0](https://github.com/udtren/Solstice/releases/tag/v1.2.0)
+added [Vector Brush Strokes](docs/vector-brush-strokes.md): the brush
 tools paint on vector layers, and every stroke stays an object. The eraser cuts lines
 (the touched part, the whole line, or up to an intersection), the Edit
 Brush Strokes Tool moves a line's points and changes or redraws its width,
