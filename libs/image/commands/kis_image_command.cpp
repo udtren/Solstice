@@ -10,6 +10,7 @@
 
 #include "kis_image.h"
 #include "kis_layer.h"
+#include "KisClipStackRefresh_p.h"
 
 
 
@@ -61,6 +62,12 @@ void KisImageCommand::UpdateTarget::update() {
     }
 
     if (node) {
+        if (m_removedNodeIndex > 0) {
+            KisNodeSP below = m_removedNodeParent->at(m_removedNodeIndex - 1);
+            if (KisNodeSP clipBase = KisClipStackRefresh::staleClipBaseBelow(below, node)) {
+                clipBase->setDirty(m_updateRect);
+            }
+        }
         node->setDirty(m_updateRect);
     } else {
         KisImageSP image = m_image.toStrongRef();

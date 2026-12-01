@@ -14,6 +14,7 @@
 #include "kis_undo_adapter.h"
 #include "kis_layer_properties_icons.h"
 #include "kis_command_ids.h"
+#include "KisClipStackRefresh_p.h"
 
 #include <memory>
 
@@ -93,19 +94,63 @@ KisBaseNode::PropertyList withClippingExclusion(const KisBaseNode::PropertyList 
 
 /**
  * Solstice: changing clipping or inherit alpha moves the clipped layers
- * next to the node onto another base, so their bounds change too
+ * next to the node onto another base, so their bounds change too. So does
+ * visibility: clip runs skip hidden layers.
  */
 QRect clippingUpdateRect(KisNodeSP node, const QSet<QString> &changed)
 {
     if (!changed.contains(KisLayerPropertiesIcons::clipping.id())
-        && !changed.contains(KisLayerPropertiesIcons::inheritAlpha.id())) {
+        && !changed.contains(KisLayerPropertiesIcons::inheritAlpha.id())
+        && !changed.contains(KisLayerPropertiesIcons::visible.id())) {
         return QRect();
     }
 
     KisLayer *layer = qobject_cast<KisLayer *>(node.data());
     return layer ? layer->clipRunBounds() : QRect();
 }
+
+/**
+ * Solstice: whether changing \p changed on \p node can join, leave, or split
+ * a clip run. Used with KisClipStackRefresh::staleClipBaseBelow() so a lower
+ * stack is dirtied only when \p node ends up outside that surviving stack.
+ */
+bool clipRunInvolved(KisNodeSP node, const QSet<QString> &changed)
+{
+    if (!changed.contains(KisLayerPropertiesIcons::clipping.id())
+        && !changed.contains(KisLayerPropertiesIcons::inheritAlpha.id())
+        && !changed.contains(KisLayerPropertiesIcons::visible.id())) {
+        return false;
+    }
+
+    KisLayer *layer = qobject_cast<KisLayer *>(node.data());
+    if (!layer || layer->isFakeNode() || KisClipStackRefresh::isPassThroughGroup(layer)) {
+        return false;
+    }
+
+    if (!layer->visible(false) && !changed.contains(KisLayerPropertiesIcons::visible.id())) {
+        return false;
+    }
+
+    if (layer->isClipped()) {
+        return true;
+    }
+
+    for (KisNodeSP next = node->nextSibling(); next; next = next->nextSibling()) {
+        if (qobject_cast<const KisSelectionMask *>(next.data())) {
+            continue;
+        }
+        KisLayer *nextLayer = qobject_cast<KisLayer *>(next.data());
+        if (!nextLayer || nextLayer->isFakeNode() || KisClipStackRefresh::isPassThroughGroup(nextLayer)) {
+            return false;
+        }
+        if (nextLayer->visible(false)) {
+            return nextLayer->isClipped();
+        }
+    }
+
+    return false;
 }
+} // namespace
 
 KisNodePropertyListCommand::KisNodePropertyListCommand(KisNodeSP node, KisBaseNode::PropertyList newPropertyList)
     : KisNodeCommand(kundo2_i18n("Property Changes"), node)
@@ -123,15 +168,23 @@ void KisNodePropertyListCommand::redo()
 {
     const KisBaseNode::PropertyList propsBefore = m_node->sectionModelProperties();
     const QSet<QString> changed = changedProperties(propsBefore, m_newPropertyList);
-    if (changed.isEmpty()) return;
+    if (changed.isEmpty())
+        return;
 
     const QRect oldExtent = m_node->projectionPlane()->tightUserVisibleBounds() | clippingUpdateRect(m_node, changed);
+    const bool wasClipRunInvolved = clipRunInvolved(m_node, changed);
     m_node->setSectionModelProperties(m_newPropertyList);
 
     if (!propsWithNoUpdates().contains(changed)) {
-        doUpdate(propsBefore,
-                 m_node->sectionModelProperties(),
-                 oldExtent | m_node->projectionPlane()->tightUserVisibleBounds() | clippingUpdateRect(m_node, changed));
+        const KisBaseNode::PropertyList propsAfter = m_node->sectionModelProperties();
+        const QRect totalExtent =
+            oldExtent | m_node->projectionPlane()->tightUserVisibleBounds() | clippingUpdateRect(m_node, changed);
+        if (propsBefore != propsAfter && (wasClipRunInvolved || clipRunInvolved(m_node, changed))) {
+            if (KisNodeSP clipBase = KisClipStackRefresh::staleClipBaseBelow(m_node->prevSibling(), m_node)) {
+                clipBase->setDirty(totalExtent);
+            }
+        }
+        doUpdate(propsBefore, propsAfter, totalExtent);
     }
 }
 
@@ -139,15 +192,23 @@ void KisNodePropertyListCommand::undo()
 {
     const KisBaseNode::PropertyList propsBefore = m_node->sectionModelProperties();
     const QSet<QString> changed = changedProperties(propsBefore, m_oldPropertyList);
-    if (changed.isEmpty()) return;
+    if (changed.isEmpty())
+        return;
 
     const QRect oldExtent = m_node->projectionPlane()->tightUserVisibleBounds() | clippingUpdateRect(m_node, changed);
+    const bool wasClipRunInvolved = clipRunInvolved(m_node, changed);
     m_node->setSectionModelProperties(m_oldPropertyList);
 
     if (!propsWithNoUpdates().contains(changed)) {
-        doUpdate(propsBefore,
-                 m_node->sectionModelProperties(),
-                 oldExtent | m_node->projectionPlane()->tightUserVisibleBounds() | clippingUpdateRect(m_node, changed));
+        const KisBaseNode::PropertyList propsAfter = m_node->sectionModelProperties();
+        const QRect totalExtent =
+            oldExtent | m_node->projectionPlane()->tightUserVisibleBounds() | clippingUpdateRect(m_node, changed);
+        if (propsBefore != propsAfter && (wasClipRunInvolved || clipRunInvolved(m_node, changed))) {
+            if (KisNodeSP clipBase = KisClipStackRefresh::staleClipBaseBelow(m_node->prevSibling(), m_node)) {
+                clipBase->setDirty(totalExtent);
+            }
+        }
+        doUpdate(propsBefore, propsAfter, totalExtent);
     }
 }
 
@@ -158,14 +219,12 @@ int KisNodePropertyListCommand::id() const
 
 bool KisNodePropertyListCommand::mergeWith(const KUndo2Command *command)
 {
-    const KisNodePropertyListCommand *other =
-        dynamic_cast<const KisNodePropertyListCommand*>(command);
+    const KisNodePropertyListCommand *other = dynamic_cast<const KisNodePropertyListCommand *>(command);
 
-    if (other && other->m_node == m_node &&
-        (changedProperties(m_oldPropertyList, m_newPropertyList).isEmpty() ||
-         changedProperties(m_oldPropertyList, m_newPropertyList) ==
-             changedProperties(other->m_oldPropertyList, other->m_newPropertyList))) {
-
+    if (other && other->m_node == m_node
+        && (changedProperties(m_oldPropertyList, m_newPropertyList).isEmpty()
+            || changedProperties(m_oldPropertyList, m_newPropertyList)
+                == changedProperties(other->m_oldPropertyList, other->m_newPropertyList))) {
         const QSet<QString> changedInTheMeantime =
             changedProperties(m_newPropertyList, other->m_oldPropertyList);
 

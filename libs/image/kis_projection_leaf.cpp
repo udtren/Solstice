@@ -98,6 +98,13 @@ struct Q_DECL_HIDDEN KisProjectionLeaf::Private
      * base's KisClipStackLayer, whose children are the base and the run.
      * Pass-through groups take no part in clipping: they cannot be clipped
      * or be a base, and their children are not clipped.
+     *
+     * Hidden layers take no part either: a hidden layer is neither clipped
+     * nor a base, and runs continue across it, so a clipped layer clips to
+     * the nearest visible non-clipped layer below. A hidden layer between
+     * the base and the last layer of a run is a child of the stack, where it
+     * is not composited. A hidden pass-through group still ends a run: its
+     * children are leaves of its parent, not of the stack.
      */
     static bool isClipLayer(const KisNode *node)
     {
@@ -110,16 +117,38 @@ struct Q_DECL_HIDDEN KisProjectionLeaf::Private
         return node->parent() && !checkPassThrough(node->parent());
     }
 
+    /// A hidden layer, which clip runs skip
+    static bool isHiddenForClipping(const KisNode *node)
+    {
+        return isClipLayer(node) && !checkPassThrough(node) && !node->visible(false);
+    }
+
+    static KisNodeSP skipClipIgnoredForward(KisNodeSP node)
+    {
+        while (node && (isSelectionMask(node) || isHiddenForClipping(node))) {
+            node = node->nextSibling();
+        }
+        return node;
+    }
+
+    static KisNodeSP skipClipIgnoredBackward(KisNodeSP node)
+    {
+        while (node && (isSelectionMask(node) || isHiddenForClipping(node))) {
+            node = node->prevSibling();
+        }
+        return node;
+    }
+
     static bool isClippedNode(const KisNode *node)
     {
         return isClipLayer(node) && !checkPassThrough(node) && static_cast<const KisLayer *>(node)->isClipped()
-            && parentAllowsClipping(node);
+            && node->visible(false) && parentAllowsClipping(node);
     }
 
     static bool canBeClipBase(const KisNode *node)
     {
         return isClipLayer(node) && !checkPassThrough(node) && !static_cast<const KisLayer *>(node)->isClipped()
-            && parentAllowsClipping(node);
+            && node->visible(false) && parentAllowsClipping(node);
     }
 
     static KisLayer *clipBaseOf(const KisNode *node)
@@ -127,9 +156,9 @@ struct Q_DECL_HIDDEN KisProjectionLeaf::Private
         if (!isClippedNode(node))
             return nullptr;
 
-        KisNodeSP prev = skipSelectionMasksBackward(node->prevSibling());
+        KisNodeSP prev = skipClipIgnoredBackward(node->prevSibling());
         while (prev && isClippedNode(prev)) {
-            prev = skipSelectionMasksBackward(prev->prevSibling());
+            prev = skipClipIgnoredBackward(prev->prevSibling());
         }
 
         return prev && canBeClipBase(prev) ? static_cast<KisLayer *>(prev.data()) : nullptr;
@@ -140,19 +169,45 @@ struct Q_DECL_HIDDEN KisProjectionLeaf::Private
         if (!canBeClipBase(node))
             return false;
 
-        KisNodeSP next = skipSelectionMasksForward(node->nextSibling());
+        KisNodeSP next = skipClipIgnoredForward(node->nextSibling());
         return next && isClippedNode(next);
     }
 
     static KisNodeSP lastOfClipRun(KisNodeSP base)
     {
         KisNodeSP last = base;
-        KisNodeSP next = skipSelectionMasksForward(base->nextSibling());
+        KisNodeSP next = skipClipIgnoredForward(base->nextSibling());
         while (next && isClippedNode(next)) {
             last = next;
-            next = skipSelectionMasksForward(next->nextSibling());
+            next = skipClipIgnoredForward(next->nextSibling());
         }
         return last;
+    }
+
+    /// The base of the run that passes over the hidden layer \p node
+    static KisLayer *clipBaseAcrossHiddenNode(const KisNode *node)
+    {
+        if (!isHiddenForClipping(node) || !parentAllowsClipping(node))
+            return nullptr;
+
+        // the base of the next visible layer lies below this node
+        KisNodeSP next = skipClipIgnoredForward(node->nextSibling());
+        return next ? clipBaseOf(next) : nullptr;
+    }
+
+    /**
+     * The base of the stack whose leaf is the parent of the leaf of \p node:
+     * the members of the stack and the hidden layers between them
+     */
+    static KisLayer *clipBaseOfStackChild(const KisNode *node)
+    {
+        if (hasClipRun(node)) {
+            return const_cast<KisLayer *>(static_cast<const KisLayer *>(node));
+        }
+        if (KisLayer *base = clipBaseOf(node)) {
+            return base;
+        }
+        return clipBaseAcrossHiddenNode(node);
     }
 
     /// The stack that contains \p node as its base or as a clipped layer
@@ -172,8 +227,8 @@ struct Q_DECL_HIDDEN KisProjectionLeaf::Private
     {
         if (!node)
             return node;
-        KisNodeSP stack = clipStackOfMember(node);
-        return stack ? stack : node;
+        KisLayer *base = clipBaseOfStackChild(node);
+        return base ? KisNodeSP(base->clipStackLayer().data()) : node;
     }
 
     /// The base when \p node is a clip stack
@@ -208,8 +263,8 @@ KisProjectionLeafSP KisProjectionLeaf::parent() const
         if (m_d->overlayProjectionLeaf() == this) {
             node = m_d->findRoot();
         }
-    } else if (KisNodeSP stack = Private::clipStackOfMember(m_d->node)) {
-        return stack->projectionLeaf();
+    } else if (KisLayer *base = Private::clipBaseOfStackChild(m_d->node)) {
+        return base->clipStackLayer()->projectionLeaf();
     } else {
         node = m_d->node->parent();
     }
@@ -296,7 +351,8 @@ KisProjectionLeafSP KisProjectionLeaf::prevSibling() const
         return KisProjectionLeafSP();
     }
 
-    if (Private::clipBaseOf(m_d->node)) {
+    if (Private::clipBaseOfStackChild(m_d->node)) {
+        // the children of a stack are adjacent: its members and hidden layers
         KisNodeSP node = Private::skipSelectionMasksBackward(m_d->node->prevSibling());
         return node ? node->projectionLeaf() : KisProjectionLeafSP();
     }
@@ -331,9 +387,12 @@ KisProjectionLeafSP KisProjectionLeaf::nextSibling() const
         return KisProjectionLeafSP();
     }
 
-    if (Private::hasClipRun(m_d->node) || Private::clipBaseOf(m_d->node)) {
+    if (KisLayer *base = Private::clipBaseOfStackChild(m_d->node)) {
+        if (Private::lastOfClipRun(base).data() == m_d->node.data()) {
+            return KisProjectionLeafSP();
+        }
         KisNodeSP node = Private::skipSelectionMasksForward(m_d->node->nextSibling());
-        return node && Private::isClippedNode(node) ? node->projectionLeaf() : KisProjectionLeafSP();
+        return node ? node->projectionLeaf() : KisProjectionLeafSP();
     }
 
     // a clip stack continues after the last layer of its run

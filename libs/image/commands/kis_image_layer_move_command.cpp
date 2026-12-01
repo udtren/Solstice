@@ -17,6 +17,7 @@
 #include "kis_layer.h"
 #include "kis_group_layer.h"
 #include "kis_undo_adapter.h"
+#include "KisClipStackRefresh_p.h"
 
 
 KisImageLayerMoveCommand::KisImageLayerMoveCommand(KisImageWSP image, KisNodeSP layer, KisNodeSP newParent, KisNodeSP newAbove, bool doUpdates)
@@ -60,6 +61,7 @@ void KisImageLayerMoveCommand::redo()
     if (m_doUpdates) {
         image->refreshGraphAsync(m_prevParent, KisProjectionUpdateFlag::NoFilthy);
         if (m_newParent != m_prevParent) {
+            KisClipStackRefresh::dirtyStaleClipBaseForInsertedNode(m_layer, image->bounds());
             m_layer->setDirty(image->bounds());
         }
     }
@@ -76,6 +78,7 @@ void KisImageLayerMoveCommand::undo()
     if (m_doUpdates) {
         image->refreshGraphAsync(m_newParent, KisProjectionUpdateFlag::NoFilthy);
         if (m_newParent != m_prevParent) {
+            KisClipStackRefresh::dirtyStaleClipBaseForInsertedNode(m_layer, image->bounds());
             m_layer->setDirty(image->bounds());
         }
     }

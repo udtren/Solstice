@@ -5,6 +5,7 @@
  */
 
 #include "kis_base_rects_walker.h"
+#include "KisClipStackLayer.h"
 #include "kis_clone_layer.h"
 
 void KisBaseRectsWalker::addCloneSourceRegenerationJobs()
@@ -102,13 +103,17 @@ void KisBaseRectsWalker::visitSubtreeTopToBottom(KisProjectionLeafSP startWith, 
 
     /**
      * In no-filthy mode we just recompose the root layer
-     * without entering any subgroups
+     * without entering any subgroups.
+     * Solstice: KisClipStackLayer groups direct children of startWith in the
+     * projection tree, so no-filthy refreshes still descend into it (keeping
+     * NoFilthyMode so real child groups are not entered).
      */
-    if (flags & NoFilthyMode) return;
+    const bool noFilthy = flags.testFlag(NoFilthyMode);
 
     currentLeaf = startWith->lastChild();
-    while(currentLeaf) {
-        if(currentLeaf->canHaveChildLayers()) {
+    while (currentLeaf) {
+        if (currentLeaf->canHaveChildLayers()
+            && (!noFilthy || qobject_cast<const KisClipStackLayer *>(currentLeaf->node().data()))) {
             visitSubtreeTopToBottom(currentLeaf, flags, renderFlags, cropRect);
         }
         currentLeaf = currentLeaf->prevSibling();

@@ -71,6 +71,7 @@
 #include "kis_node_visitor.h"
 #include "kis_paint_layer.h"
 #include "commands/kis_image_commands.h"
+#include "commands/KisClipStackRefresh_p.h"
 #include "commands/kis_node_commands.h"
 #include <commands/KisNodeRenameCommand.h>
 #include "kis_change_file_layer_command.h"
@@ -673,7 +674,10 @@ void KisLayerManager::addLayerCommon(KisNodeSP activeNode, KisNodeSP layer, bool
     }
 
     const bool parentForceUpdate = group && !group->projectionIsValid();
-    updateImage |= parentForceUpdate;
+    // Solstice: adding even an empty layer inside or below a clip run (or as
+    // a new clipped layer) changes which base clips the run above it.
+    const bool clipRunAffected = KisClipStackRefresh::insertionAffectsClipRun(layer, parent, above);
+    updateImage |= parentForceUpdate || clipRunAffected;
 
     m_commandsAdapter->addNodeAsync(layer, parent, above, updateImage, updateImage, applicator);
 }

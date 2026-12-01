@@ -358,35 +358,45 @@ void KisLayer::setSectionModelProperties(const KisBaseNode::PropertyList &proper
 QRect KisLayer::clipRunBounds() const
 {
     // Solstice: the base below this layer and the clipped layers next to it.
-    // A wide estimate is fine: it is used only to refresh after a change.
+    // Runs skip hidden layers, so the scan crosses them too. A wide estimate
+    // is fine: it is used only to refresh after a change.
     auto isLayer = [](KisNodeSP node) {
         return qobject_cast<KisLayer *>(node.data()) && !node->inherits("KisSelectionMask");
     };
-    auto isClippedLayer = [](KisNodeSP node) {
+    auto endsRun = [](KisNodeSP node) {
         KisLayer *layer = qobject_cast<KisLayer *>(node.data());
-        return layer && layer->isClipped();
+        return layer && !layer->isClipped() && layer->visible(false);
+    };
+    // a stack that was out of use keeps the pixels of its last run; they
+    // must be refreshed when a change brings the stack back
+    auto boundsOf = [](const KisNode *node) {
+        QRect rect = node->projectionPlane()->tightUserVisibleBounds();
+        const KisLayer *layer = qobject_cast<const KisLayer *>(node);
+        if (layer) {
+            QMutexLocker l(&layer->m_d->clipStackLock);
+            if (layer->m_d->clipStack) {
+                rect |= layer->m_d->clipStack->original()->extent();
+            }
+        }
+        return rect;
     };
 
-    QRect rect = projectionPlane()->tightUserVisibleBounds();
+    QRect rect = boundsOf(this);
 
-    KisNodeSP node = prevSibling();
-    while (node && !isLayer(node)) {
-        node = node->prevSibling();
-    }
-    while (node && isClippedLayer(node)) {
-        rect |= node->projectionPlane()->tightUserVisibleBounds();
-        node = node->prevSibling();
-    }
-    if (node && isLayer(node)) {
-        rect |= node->projectionPlane()->tightUserVisibleBounds();
+    for (KisNodeSP node = prevSibling(); node; node = node->prevSibling()) {
+        if (!isLayer(node))
+            continue;
+        rect |= boundsOf(node.data());
+        if (endsRun(node))
+            break;
     }
 
-    node = nextSibling();
-    while (node && (isClippedLayer(node) || !isLayer(node))) {
-        if (isLayer(node)) {
-            rect |= node->projectionPlane()->tightUserVisibleBounds();
-        }
-        node = node->nextSibling();
+    for (KisNodeSP node = nextSibling(); node; node = node->nextSibling()) {
+        if (!isLayer(node))
+            continue;
+        if (endsRun(node))
+            break;
+        rect |= boundsOf(node.data());
     }
 
     return rect;
