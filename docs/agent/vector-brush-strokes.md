@@ -714,6 +714,16 @@ does. Checked in the application on 2026-11-18: a scratch profile with
 `AutoSaveInterval=10`, a stroke on a vector layer in a 300 ppi document, 40 s
 of waiting; the autosave file was written and the application kept painting.
 
+Upstream fixed the same crash (BUG 527561) differently, adopted on
+2026-12-08 as U-2026W50-18: `initShapeLayerImpl()` now updates the model's
+resolution without resetting the cache
+(`updateImageResolutionInternal(false)`), and only `setImage()` and a later
+resolution change of the image reset it. The three Solstice changes above
+stay: a copy that has no image yet, or a paste into another document,
+still reaches the reset through `setImage()`. A merged vector layer
+(`tryCreateInternallyMergedLayer()`) keeps the copied picture of its
+template layer instead of clearing it, then redraws every added shape.
+
 ## Build, tests and installation
 
 `KisShapeLayer` and `KisToolFreehand` changed layout: build the whole tree

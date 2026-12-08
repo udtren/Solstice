@@ -1,6 +1,6 @@
 ---
 type: pitfall
-updated: 2026-11-18
+updated: 2026-12-08
 sources:
   - "libs/image/kis_image.cc (KisImage::copyFromImageImpl())"
   - "libs/image/kis_layer.cc (KisLayer::setImage())"
@@ -74,3 +74,9 @@ The copy should not have needed a repaint at all. Two things marked it:
 The copy constructor now copies the model's resolution and empty updates
 are ignored; the deferred start stays for a copy that really changed
 resolution (a paste into another document).
+
+Upstream reached the same crash from the other end (BUG 527561, adopted
+2026-12-08 as U-2026W50-18): a layer no longer resets its cache while it
+is initialized, by the convention that the creator of a layer triggers its
+updates. Both fixes stay; the Solstice ones cover `setImage()`, which still
+resets on a real change.
