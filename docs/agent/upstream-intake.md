@@ -15,7 +15,7 @@ is the procedure for that work and the ledger of every decision.
 ## Locations
 
 The review lives outside this repository, on the DGX Spark share
-`\\192.168.1.22\share\upstream-krita-check`:
+`\\192.168.1.37\share\upstream-krita-check`:
 
 - `reports/<YYYY-Www>.md` (Japanese, for the user) and
   `reports/<YYYY-Www>.json` (items, commits, dry-run results, notes for
@@ -63,7 +63,7 @@ reported as its own item to adopt now. The user still decides every item;
    in the order the report gives (Git Bash, in the checkout):
 
    ```bash
-   TMPDIR=<scratch-dir> bash //192.168.1.22/share/upstream-krita-check/scripts/intake.sh U-<YYYY>W<ww>-<nn> <full-sha>
+   TMPDIR=<scratch-dir> bash //192.168.1.37/share/upstream-krita-check/scripts/intake.sh U-<YYYY>W<ww>-<nn> <full-sha>
    ```
 
    The helper copies the commit's preimage blobs into this repository (so
@@ -74,10 +74,11 @@ reported as its own item to adopt now. The user still decides every item;
    belongs to another user, so it passes `safe.directory` per command. A
    persistent `upstream` remote stays forbidden by `AGENTS.md`.
 
-   The share moved from `192.168.1.37` to `192.168.1.22` (seen 2026-11-16).
-   The helper on the share still names the old address in `M=` and an
-   older model in its attribution line; until it is updated there, run a
-   scratch copy with both lines corrected (done for 2026-W47).
+   The share moved from `192.168.1.37` to `192.168.1.22` (seen 2026-11-16), and back to `192.168.1.37` (spark-01, 2026-12-05).
+   The helper on the share names `192.168.1.37` in `M=` and the current
+   model in its attribution line (checked 2026-12-08, 2026-W50 intake); if
+   either is out of date again, run a scratch copy with the line corrected
+   (done for 2026-W47).
 
    On the Linux machine the share is mounted at
    `/media/solarsea/share/upstream-krita-check` (first used for 2026-W45).
