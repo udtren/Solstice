@@ -114,7 +114,7 @@ in `docs/agent/versioning.md` ("Releasing").
   and agent document in the same change. Keep README links valid.
 - A local docs hub renders these sources for reading (user decision,
   2026-11-29). Its repository is `C:\Users\udtre\Projects\docs-hub`, and it is
-  served on the LAN at `http://192.168.1.22:8080/`. It is a generated copy,
+  served on the LAN at `http://192.168.1.37:8080/`. It is a generated copy,
   not a second editable source:
   - Edit documentation only in this repository. Never edit
     `content/krita/` in the docs hub; an import script deletes and rebuilds it.

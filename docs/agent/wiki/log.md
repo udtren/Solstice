@@ -4177,3 +4177,31 @@ Format: `## YYYY-MM-DD <kind>: <subject>`, then what changed and the sources.
   [1.2.2 release verification](history/release-1.2.2.md).
 - A fix release changes only the version and release link on the website
   (tidalboxstudio-web #49, #50).
+
+## 2026-12-08 ingest: upstream intake 2026-W50 (items 01 and 18)
+
+- Adopted U-2026W50-01 (refcycle in `KisOverlayPaintDeviceWrapper`) and
+  18 (vector layer save crash, BUG 527561); rows in the
+  [ledger](../upstream-intake.md#ledger). The other items were reviewed,
+  not decided.
+- "Same problem in Solstice" in a report can miss a Solstice fix made
+  another way. U-2026W50-18 fixes the crash that Solstice had already fixed
+  on 2026-11-18 ([pitfall](pitfalls/strong-image-ref-during-copy.md)):
+  upstream stops the reset in the layer's initialization, Solstice stopped
+  the copy from seeing a change. Search the wiki and feature documents for
+  the functions an item touches before rating its urgency; keep both fixes
+  when they cover different paths.
+- A member that becomes a weak reference (U-2026W50-01) is safe only when
+  every caller owns the object elsewhere. Check that no caller hands over
+  the only reference: interstroke data is not copied with a device, so the
+  color smudge data never outlives its device while it is in use.
+- Read the preprocessor guards of an item: U-2026W50-05 is inside
+  `#if defined Q_OS_LINUX`, so it changes nothing on Windows.
+- A blend fix in `KoCompositeOpGeneric.h` reaches every separable mode, and
+  the GPU shaders copy the CPU's half rules (`fuzzyZeroT()` in
+  `libs/gpu/shaders/composite_blend.glsl` uses 0.002): U-2026W50-19 needs
+  the shaders and the GPU parity tests changed with it, as U-2026W48-05
+  did.
+- Checked in the application by the user on 2026-12-09: color smudge
+  with a lightness map tip, saving and autosave of a 300 ppi document with
+  a vector layer, and merging two vector layers at 300 ppi.

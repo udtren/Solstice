@@ -15,7 +15,7 @@ is the procedure for that work and the ledger of every decision.
 ## Locations
 
 The review lives outside this repository, on the DGX Spark share
-`\\192.168.1.22\share\upstream-krita-check`:
+`\\192.168.1.37\share\upstream-krita-check`:
 
 - `reports/<YYYY-Www>.md` (Japanese, for the user) and
   `reports/<YYYY-Www>.json` (items, commits, dry-run results, notes for
@@ -63,7 +63,7 @@ reported as its own item to adopt now. The user still decides every item;
    in the order the report gives (Git Bash, in the checkout):
 
    ```bash
-   TMPDIR=<scratch-dir> bash //192.168.1.22/share/upstream-krita-check/scripts/intake.sh U-<YYYY>W<ww>-<nn> <full-sha>
+   TMPDIR=<scratch-dir> bash //192.168.1.37/share/upstream-krita-check/scripts/intake.sh U-<YYYY>W<ww>-<nn> <full-sha>
    ```
 
    The helper copies the commit's preimage blobs into this repository (so
@@ -74,10 +74,11 @@ reported as its own item to adopt now. The user still decides every item;
    belongs to another user, so it passes `safe.directory` per command. A
    persistent `upstream` remote stays forbidden by `AGENTS.md`.
 
-   The share moved from `192.168.1.37` to `192.168.1.22` (seen 2026-11-16).
-   The helper on the share still names the old address in `M=` and an
-   older model in its attribution line; until it is updated there, run a
-   scratch copy with both lines corrected (done for 2026-W47).
+   The share moved from `192.168.1.37` to `192.168.1.22` (seen 2026-11-16), and back to `192.168.1.37` (spark-01, 2026-12-05).
+   The helper on the share names `192.168.1.37` in `M=` and the current
+   model in its attribution line (checked 2026-12-08, 2026-W50 intake); if
+   either is out of date again, run a scratch copy with the line corrected
+   (done for 2026-W47).
 
    On the Linux machine the share is mounted at
    `/media/solarsea/share/upstream-krita-check` (first used for 2026-W45).
@@ -316,3 +317,5 @@ the adopting commit (`-` otherwise). The 2026-W42 rows give the commits on
 | U-2026W48-03 | `c8efd8e52653cd0388d790ec6469aaa3c52913b5` | krita/6.0 | adopted | `b2c6c70d0c` | 2026-11-27 | Fix Chinese and Japanese if no specific language is selected |
 | U-2026W48-03 | `419677ba0622e168c028f2ce4fd4f477abe18cb3` | master | adopted | `42ce7cce0c` | 2026-11-27 | Use the correct language code for mainland chinese (BUG 528901); applied by hand to the reformatted language array |
 | U-2026W48-03 | `d90f7faf3f5de68ba90de274d3aaa62a7ea6ff9a` | master | adopted | `a835a4f3fa` | 2026-11-27 | Fix fetching japanese news; applied by hand to the reformatted language array. Solstice follow-up `5b1492d66a`: a `FetchNewsLanguages` list saved with the old codes `jp` / `zh` is rewritten to `ja` / `zh-cn` when read |
+| U-2026W50-01 | `e03dfdcbfddd4a563bab7e77ba051cc5bc85516f` | krita/6.0 | adopted | `debdcffe9e` | 2026-12-08 | Fix a refcycle in KisOverlayPaintDeviceWrapper (color smudge with a lightness map tip leaked); master version 5eafdfc772. Applied cleanly; the trailing space upstream left after `this->source();` in `writeRects()` is removed. Every wrapper's device is owned elsewhere (interstroke data is not copied with a device) |
+| U-2026W50-18 | `c123ed6556ab82f0c1c181df4bb3ad9a1bcaf418` | master | adopted | `9fefe12459` | 2026-12-08 | Fix crash when saving an image with a vector layer (BUG 527561): no cache reset while a vector layer is initialized. Conflict only in the placement of `slotImageResolutionChanged()` beside Solstice functions; the Solstice fix of 2026-11-18 for the same path (`copyResolutionFrom()`, the empty-update filter, the deferred repaint in `KisShapeLayerCanvas::setImage()`) stays |
