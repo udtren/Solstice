@@ -4202,3 +4202,6 @@ Format: `## YYYY-MM-DD <kind>: <subject>`, then what changed and the sources.
   `libs/gpu/shaders/composite_blend.glsl` uses 0.002): U-2026W50-19 needs
   the shaders and the GPU parity tests changed with it, as U-2026W48-05
   did.
+- Checked in the application by the user on 2026-12-09: color smudge
+  with a lightness map tip, saving and autosave of a 300 ppi document with
+  a vector layer, and merging two vector layers at 300 ppi.
