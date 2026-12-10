@@ -21,7 +21,16 @@
 
 #include <limits>
 
+#include <KoColor.h>
+#include <KoColorSpaceRegistry.h>
 #include <KoToolRegistry.h>
+#include <kis_group_layer.h>
+#include <kis_image.h>
+#include <kis_paint_layer.h>
+#include <kis_selection.h>
+#include <kis_undo_stores.h>
+#include <strokes/transform_stroke_strategy.h>
+#include <transform_transaction_properties.h>
 
 void KisAnimatedTransformParametersTest::initTestCase()
 {
@@ -269,6 +278,87 @@ void KisAnimatedTransformParametersTest::testPuppetArgsState()
     const ToolTransformArgs restored = ToolTransformArgs::fromXML(element);
     QCOMPARE(restored.puppetRotation(0), 0.0);
     QCOMPARE(restored.puppetRotation(1), 0.0);
+}
+
+void KisAnimatedTransformParametersTest::testOverlayTransformManyLayersUndo()
+{
+    qRegisterMetaType<TransformTransactionProperties>("TransformTransactionProperties");
+    qRegisterMetaType<ToolTransformArgs>("ToolTransformArgs");
+
+    const KoColorSpace *cs = KoColorSpaceRegistry::instance()->rgb8();
+    KisSurrogateUndoStore *undoStore = new KisSurrogateUndoStore();
+    KisImageSP image = new KisImage(undoStore, 256, 256, cs, "overlay-transform-race");
+
+    KisGroupLayerSP group = new KisGroupLayer(image, "group", OPACITY_OPAQUE_U8);
+    image->addNode(group, image->root());
+
+    constexpr int numLayers = 24;
+    QVector<KisPaintLayerSP> layers;
+    QVector<QRect> initialRects;
+    layers.reserve(numLayers);
+    initialRects.reserve(numLayers);
+
+    for (int i = 0; i < numLayers; ++i) {
+        KisPaintLayerSP layer = new KisPaintLayer(image, QStringLiteral("layer_%1").arg(i), OPACITY_OPAQUE_U8);
+        const QRect rc(10 + i * 2, 10 + i * 2, 20, 20);
+        layer->paintDevice()->fill(rc, KoColor(Qt::red, cs));
+        image->addNode(layer, group);
+        layers.append(layer);
+        initialRects.append(rc);
+    }
+
+    image->initialRefreshGraph();
+    image->waitForDone();
+
+    const QPoint shift(20, 15);
+
+    for (int iter = 0; iter < 5; ++iter) {
+        TransformStrokeStrategy *strategy = new TransformStrokeStrategy(ToolTransformArgs::FREE_TRANSFORM,
+                                                                        QStringLiteral("Bilinear"),
+                                                                        true,
+                                                                        {group},
+                                                                        nullptr,
+                                                                        image.data(),
+                                                                        image.data());
+        bool transactionReady = false;
+        ToolTransformArgs args;
+        QObject::connect(strategy,
+                         &TransformStrokeStrategy::sigTransactionGenerated,
+                         this,
+                         [&](TransformTransactionProperties, ToolTransformArgs initArgs, void *) {
+                             args = initArgs;
+                             transactionReady = true;
+                         });
+
+        KisStrokeId strokeId = image->startStroke(strategy);
+        QTRY_VERIFY(transactionReady);
+
+        args.setTransformedCenter(args.originalCenter() + shift);
+        image->addJob(strokeId, new TransformStrokeStrategy::TransformAllData(args));
+        image->endStroke(strokeId);
+        image->waitForDone();
+
+        for (int i = 0; i < numLayers; ++i) {
+            QCOMPARE(layers[i]->paintDevice()->exactBounds(), initialRects[i].translated(shift));
+        }
+
+        undoStore->undo();
+        image->waitForDone();
+
+        for (int i = 0; i < numLayers; ++i) {
+            QCOMPARE(layers[i]->paintDevice()->exactBounds(), initialRects[i]);
+        }
+
+        undoStore->redo();
+        image->waitForDone();
+
+        for (int i = 0; i < numLayers; ++i) {
+            QCOMPARE(layers[i]->paintDevice()->exactBounds(), initialRects[i].translated(shift));
+        }
+
+        undoStore->undo();
+        image->waitForDone();
+    }
 }
 
 KISTEST_MAIN(KisAnimatedTransformParametersTest)

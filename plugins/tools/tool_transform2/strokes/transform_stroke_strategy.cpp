@@ -123,6 +123,12 @@ KisPaintDeviceSP TransformStrokeStrategy::getDeviceCache(KisPaintDeviceSP src)
     return cache;
 }
 
+void TransformStrokeStrategy::addUpdate(KisNodeSP node, const QRect &rc)
+{
+    QMutexLocker l(&m_updateDataMutex);
+    m_updateData->addUpdate(node, rc);
+}
+
 bool TransformStrokeStrategy::checkBelongsToSelection(KisPaintDeviceSP device) const
 {
     return m_selection &&
@@ -336,7 +342,7 @@ void TransformStrokeStrategy::doStrokeCallback(KisStrokeJobData *data)
                                       KisStrokeJobData::NORMAL);
                 }
 
-                m_updateData->addUpdate(td->node, cachedPortion->extent() | oldExtent | td->node->projectionPlane()->tightUserVisibleBounds());
+                addUpdate(td->node, cachedPortion->extent() | oldExtent | td->node->projectionPlane()->tightUserVisibleBounds());
             } else if (KisExternalLayer *extLayer =
                   dynamic_cast<KisExternalLayer*>(td->node.data())) {
 
@@ -358,23 +364,20 @@ void TransformStrokeStrategy::doStrokeCallback(KisStrokeJobData *data)
                      * after transformation, because it need to do that in
                      * the GUI thread, so we should approximate that.
                      */
-                    const QRect theoreticalNewDirtyRect =
-                        kisGrowRect(t.mapRect(oldDirtyRect), 1);
+                    const QRect theoreticalNewDirtyRect = kisGrowRect(t.mapRect(oldDirtyRect), 1);
 
-                    m_updateData->addUpdate(td->node, oldDirtyRect | td->node->projectionPlane()->tightUserVisibleBounds() | extLayer->theoreticalBoundingRect() | theoreticalNewDirtyRect);
+                    addUpdate(td->node, oldDirtyRect | td->node->projectionPlane()->tightUserVisibleBounds() | extLayer->theoreticalBoundingRect() | theoreticalNewDirtyRect);
                 }
 
             } else if (KisTransformMask *transformMask =
                        dynamic_cast<KisTransformMask*>(td->node.data())) {
-
-                runAndSaveCommand(KUndo2CommandSP(
-                                      new KisSimpleModifyTransformMaskCommand(transformMask,
-                                                                              KisTransformMaskParamsInterfaceSP(
-                                                                                  new KisTransformMaskAdapter(td->config)))),
+                runAndSaveCommand(KUndo2CommandSP(new KisSimpleModifyTransformMaskCommand(
+                                      transformMask,
+                                      KisTransformMaskParamsInterfaceSP(new KisTransformMaskAdapter(td->config)))),
                                   KisStrokeJobData::CONCURRENT,
                                   KisStrokeJobData::NORMAL);
 
-                m_updateData->addUpdate(td->node, oldExtent | td->node->extent());
+                addUpdate(td->node, oldExtent | td->node->extent());
             }
         } else if (m_selection) {
 
