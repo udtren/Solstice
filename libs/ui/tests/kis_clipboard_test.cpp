@@ -11,16 +11,22 @@
 #include <KoColor.h>
 #include <KoColorSpace.h>
 #include <KoColorSpaceRegistry.h>
+#include <KoToolRegistry.h>
 
 #include <KisDocument.h>
 #include <KisPart.h>
 
 #include "kis_clipboard.h"
-#include <kis_clone_layer.h>
 #include "kis_default_bounds.h"
 #include "kis_mimedata.h"
+#include <kis_node_dummies_graph.h>
 #include "kis_paint_device.h"
+#include <kis_clone_layer.h>
+#include <kis_group_layer.h>
 #include <kis_pixel_selection.h>
+#include <kis_processing_applicator.h>
+#include <kis_shape_controller.h>
+#include <kis_transform_mask.h>
 #include <kis_transparency_mask.h>
 
 #include <QClipboard>
@@ -578,6 +584,114 @@ void KisClipboardTest::testCopyLayerWithMask()
         KisMimeData mimeData(nodes, srcImage, srcImage->bounds());
         QVERIFY(!mimeData.imageData().isValid());
         QVERIFY(mimeData.data("application/zip").isEmpty());
+    }
+}
+
+void KisClipboardTest::testInsertMimeLayersWithNullProjection()
+{
+    KoToolRegistry::instance();
+
+    QScopedPointer<KisDocument> doc(KisPart::instance()->createDocument());
+    const KoColorSpace *cs = KoColorSpaceRegistry::instance()->rgb8();
+    doc->newImage("test", 100, 100, cs, KoColor(Qt::transparent, cs), KisConfig::RASTER_LAYER, 1, "", 72.0);
+
+    KisImageSP image = doc->image();
+    KisShapeController *shapeController = dynamic_cast<KisShapeController *>(doc->shapeController());
+    QVERIFY(shapeController);
+    shapeController->setImage(image);
+    QCoreApplication::processEvents();
+
+    KisNodeSP paintLayer = image->root()->firstChild();
+    QVERIFY(paintLayer);
+
+    // Case 1: KisTransformMask has a null projection().
+    KisTransformMaskSP transformMask = new KisTransformMask(image, "tmask");
+    image->addNode(transformMask, paintLayer);
+    image->waitForDone();
+    QCoreApplication::processEvents();
+    QVERIFY(!transformMask->projection());
+
+    {
+        QScopedPointer<QMimeData> rawMime(
+            KisMimeData::mimeForLayersDeepCopy({transformMask}, image, image->bounds(), true));
+        QVERIFY(rawMime);
+        const KisMimeData *mimeData = qobject_cast<const KisMimeData *>(rawMime.data());
+        QVERIFY(mimeData);
+        QVERIFY(!mimeData->clipFromKritaLayers(cs, new KisDefaultBounds(image)));
+
+        KisNodeDummy *parentDummy = shapeController->dummyForNode(paintLayer);
+        QVERIFY(parentDummy);
+
+        KisProcessingApplicator applicator(image,
+                                           paintLayer,
+                                           KisProcessingApplicator::NONE,
+                                           KisImageSignalVector(),
+                                           kundo2_noi18n("paste transform mask"));
+        const bool inserted = KisMimeData::insertMimeLayers(mimeData,
+                                                            KisMimeData::MimeFromClipboard,
+                                                            image,
+                                                            shapeController,
+                                                            parentDummy,
+                                                            parentDummy->lastChild(),
+                                                            true,
+                                                            nullptr,
+                                                            std::nullopt,
+                                                            &applicator);
+        applicator.end();
+        image->waitForDone();
+        QCoreApplication::processEvents();
+        QVERIFY(inserted);
+
+        QCOMPARE(paintLayer->childCount(), 2U);
+        KisNodeSP pastedMask = paintLayer->lastChild();
+        QVERIFY(dynamic_cast<KisTransformMask *>(pastedMask.data()));
+        QCOMPARE(pastedMask->x(), 0);
+        QCOMPARE(pastedMask->y(), 0);
+    }
+
+    // Case 2: Pass-through KisGroupLayer preserves its child's pixel bounds.
+    KisGroupLayerSP group = new KisGroupLayer(image, "passthrough_group", OPACITY_OPAQUE_U8);
+    group->setPassThroughMode(true);
+    KisPaintLayerSP childLayer = new KisPaintLayer(image, "child", OPACITY_OPAQUE_U8);
+    const QRect childRect(10, 10, 20, 20);
+    childLayer->paintDevice()->fill(childRect, KoColor(Qt::red, cs));
+    image->addNode(group, image->root());
+    image->addNode(childLayer, group);
+    image->waitForDone();
+    QCoreApplication::processEvents();
+
+    {
+        QScopedPointer<QMimeData> mimeData(KisMimeData::mimeForLayersDeepCopy({group}, image, image->bounds(), true));
+        QVERIFY(mimeData);
+
+        KisNodeDummy *rootDummy = shapeController->dummyForNode(image->root());
+        QVERIFY(rootDummy);
+
+        KisProcessingApplicator applicator(image,
+                                           image->root(),
+                                           KisProcessingApplicator::NONE,
+                                           KisImageSignalVector(),
+                                           kundo2_noi18n("paste passthrough group"));
+        const bool inserted = KisMimeData::insertMimeLayers(mimeData.data(),
+                                                            KisMimeData::MimeFromClipboard,
+                                                            image,
+                                                            shapeController,
+                                                            rootDummy,
+                                                            rootDummy->lastChild(),
+                                                            true,
+                                                            nullptr,
+                                                            std::nullopt,
+                                                            &applicator);
+        applicator.end();
+        image->waitForDone();
+        QCoreApplication::processEvents();
+        QVERIFY(inserted);
+
+        KisGroupLayer *pastedGroup = dynamic_cast<KisGroupLayer *>(image->root()->lastChild().data());
+        QVERIFY(pastedGroup);
+        QVERIFY(pastedGroup->passThroughMode());
+        QCOMPARE(pastedGroup->childCount(), 1U);
+        QCOMPARE(pastedGroup->firstChild()->paintDevice()->exactBounds(), childRect);
     }
 }
 

@@ -18,7 +18,7 @@ private Q_SLOTS:
     void testTransformKeyframing();
     void testPuppetTransformSerialization();
     void testPuppetArgsState();
+    void testOverlayTransformManyLayersUndo();
 };
 
 #endif
-

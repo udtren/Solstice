@@ -118,14 +118,15 @@ private:
     bool haveDeviceInCache(KisPaintDeviceSP src);
     void putDeviceCache(KisPaintDeviceSP src, KisPaintDeviceSP cache);
     KisPaintDeviceSP getDeviceCache(KisPaintDeviceSP src);
+    void addUpdate(KisNodeSP node, const QRect &rc);
 
-    void finishStrokeImpl(bool applyTransform,
-                          const ToolTransformArgs &args);
+    void finishStrokeImpl(bool applyTransform, const ToolTransformArgs &args);
 
     QPolygon calculateConvexHull();
 
 private:
     KisUpdatesFacade *m_updatesFacade;
+    QMutex m_updateDataMutex;
     KisBatchNodeUpdateSP m_updateData;
     bool m_updatesDisabled = false;
     ToolTransformArgs::TransformMode m_mode;
