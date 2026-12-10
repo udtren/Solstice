@@ -4205,3 +4205,21 @@ Format: `## YYYY-MM-DD <kind>: <subject>`, then what changed and the sources.
 - Checked in the application by the user on 2026-12-09: color smudge
   with a lightness map tip, saving and autosave of a 300 ppi document with
   a vector layer, and merging two vector layers at 300 ppi.
+
+## 2026-12-10 ingest: Transform overlay update race and paste null-projection crash fixes
+
+- Investigated two Windows crash logs/dumps from 2026-12-10 (`solstice.exe.38236.dmp`
+  at 23:17:05 and `solstice.exe.2724.dmp` at 22:02:25) and fixed both on
+  `fix/transform-update-race-and-paste-null-projection`.
+- Added [pitfalls/concurrent-batch-node-update.md](pitfalls/concurrent-batch-node-update.md):
+  `TransformStrokeStrategy`'s concurrent `TransformData` jobs wrote
+  `m_updateData` without a mutex, causing a delayed undo crash in
+  `KisUpdateCommandEx::partB()`. Fixed with `TransformStrokeStrategy::addUpdate()`
+  locking `m_updateDataMutex` and covered by
+  `KisAnimatedTransformParametersTest::testOverlayTransformManyLayersUndo`.
+- Added [pitfalls/node-projection-can-be-null.md](pitfalls/node-projection-can-be-null.md):
+  `KisMimeData::insertMimeLayers()`, `clipFromKritaLayersImpl()`, and
+  `loadNonNativeNodes()` dereferenced `node->projection()` without checking
+  for null (crashing when pasting a `KisTransformMask`), and empty
+  `clipVisualBounds` shifted pasted nodes by `image->bounds().center()`.
+  Fixed and covered by `KisClipboardTest::testInsertMimeLayersWithNullProjection`.

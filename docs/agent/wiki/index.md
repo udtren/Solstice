@@ -1,6 +1,6 @@
 ---
 type: index
-updated: 2026-11-21
+updated: 2026-12-10
 ---
 
 # Agent wiki
@@ -236,6 +236,14 @@ Document ownership and lifecycle are defined in
   `exactBounds()` scans a device's whole tile extent, and a move dropped
   the cache, so the Move Tool spent 330 ms per step in a real document; a
   synthetic benchmark did not show it.
+- [Concurrent writes to `KisBatchNodeUpdate` corrupt later undo](pitfalls/concurrent-batch-node-update.md):
+  `TransformStrokeStrategy`'s `CONCURRENT` `TransformData` jobs called
+  `m_updateData->addUpdate()` unlocked, underflowing `std::vector::__begin_`
+  under `libc++` and crashing later in `KisUpdateCommandEx::partB()` on Undo.
+- [`KisNode::projection()` can return null](pitfalls/node-projection-can-be-null.md):
+  `KisTransformMask::projection()` is null, so pasting one crashed in
+  `KisMimeData::insertMimeLayers()` on `projection()->nonDefaultPixelArea()`;
+  empty visual bounds also triggered recentering.
 
 ### Benchmarks
 
