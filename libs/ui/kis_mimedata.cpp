@@ -238,8 +238,12 @@ KisPaintDeviceSP KisMimeData::clipFromKritaLayersImpl(const KoColorSpace *cs, co
         // returns a device without default bounds set!
         return tempImage->projection();
     } else if (!nodes.isEmpty()) {
+        KisPaintDeviceSP projection = nodes.first()->projection();
+        if (!projection) {
+            return nullptr;
+        }
 
-        KisPaintDeviceSP dev = new KisPaintDevice(*nodes.first()->projection());
+        KisPaintDeviceSP dev = new KisPaintDevice(*projection);
         if (!referenceImageRect.topLeft().isNull()) {
             dev->moveTo(dev->offset() - referenceImageRect.topLeft());
         }
@@ -518,7 +522,11 @@ QList<KisNodeSP> KisMimeData::loadNonNativeNodes(const QMimeData *data,
         const QRect imageBounds = image->bounds();
 
         Q_FOREACH (KisNodeSP node, nodes) {
-            const QRect layerBounds = node->projection()->exactBounds();
+            KisPaintDeviceSP projection = node->projection();
+            if (!projection) {
+                continue;
+            }
+            const QRect layerBounds = projection->exactBounds();
             if (doRecenter) {
                 QPoint pt = imageBounds.center() - layerBounds.center();
                 node->setX(pt.x());
@@ -649,12 +657,20 @@ bool KisMimeData::insertMimeLayers(const QMimeData *data,
     const QRect clipVisualBounds = std::accumulate(nodes.begin(), nodes.end(), QRect(), [](QRect rect, KisNodeSP node) {
         // we don't use exactBounds() here, because the nodes are
         // not connected to any image and may be infinite
-        return rect | node->projection()->nonDefaultPixelArea();
+        if (KisPaintDeviceSP projection = node->projection()) {
+            return rect | projection->nonDefaultPixelArea();
+        }
+        KisLayerUtils::recursiveApplyNodes(node, [&rect](KisNodeSP subNode) {
+            if (KisPaintDeviceSP subProjection = subNode->projection()) {
+                rect |= subProjection->nonDefaultPixelArea();
+            }
+        });
+        return rect;
     });
 
     QRect clipBounds;
 
-    if (const KisMimeData *mimedata = qobject_cast<const KisMimeData*>(data)) {
+    if (const KisMimeData *mimedata = qobject_cast<const KisMimeData *>(data)) {
         clipBounds = mimedata->m_referenceRect;
     } else {
         clipBounds = clipVisualBounds;
@@ -664,13 +680,13 @@ bool KisMimeData::insertMimeLayers(const QMimeData *data,
 
     if (preferredClipCenter) {
         offset = *preferredClipCenter - clipBounds.center();
-    } else if (!image->bounds().intersects(clipVisualBounds)) {
+    } else if (!clipVisualBounds.isEmpty() && !image->bounds().intersects(clipVisualBounds)) {
         offset = image->bounds().center() - clipVisualBounds.center();
     }
 
     if (offset) {
         Q_FOREACH (KisNodeSP node, nodes) {
-            KisLayerUtils::recursiveApplyNodes(node, [offset = *offset] (KisNodeSP node){
+            KisLayerUtils::recursiveApplyNodes(node, [offset = *offset](KisNodeSP node) {
                 const QPoint newOffset(node->x() + offset.x(), node->y() + offset.y());
                 node->setX(newOffset.x());
                 node->setY(newOffset.y());
@@ -686,16 +702,15 @@ bool KisMimeData::insertMimeLayers(const QMimeData *data,
         return false;
     }
 
-    KIS_SAFE_ASSERT_RECOVER_RETURN_VALUE(nodeInsertionAdapter, false);
     KIS_SAFE_ASSERT_RECOVER_RETURN_VALUE(parentDummy, false);
 
     KisNodeSP aboveThisNode = aboveThisDummy ? aboveThisDummy->node() : 0;
 
     if (!applicator) {
+        KIS_SAFE_ASSERT_RECOVER_RETURN_VALUE(nodeInsertionAdapter, false);
         if (copyNode) {
             nodeInsertionAdapter->addNodes(nodes, parentDummy->node(), aboveThisNode);
-        }
-        else {
+        } else {
             KIS_SAFE_ASSERT_RECOVER_RETURN_VALUE(nodes.first()->graphListener() == image.data(), false);
             nodeInsertionAdapter->moveNodes(nodes, parentDummy->node(), aboveThisNode);
         }

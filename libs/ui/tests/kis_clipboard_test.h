@@ -32,6 +32,8 @@ private Q_SLOTS:
 
     void testCopyLayerWithMask_data();
     void testCopyLayerWithMask();
+
+    void testInsertMimeLayersWithNullProjection();
 };
 
 #endif /* __KIS_CLIPBOARD_TEST_H */
