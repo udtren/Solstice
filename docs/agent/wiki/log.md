@@ -4248,3 +4248,13 @@ Format: `## YYYY-MM-DD <kind>: <subject>`, then what changed and the sources.
 - Fixed the wide gaps between Recent Images cells on the welcome page
   (`RecentItemDelegate` with a fixed width); added
   [pitfalls/uniform-item-sizes-last-item.md](pitfalls/uniform-item-sizes-last-item.md).
+
+## 2026-12-11 ingest: Solstice 1.2.4 released
+
+- Regular GitHub Release `v1.2.4` at `f98c4ba21d10` (run 48725844240,
+  second attempt: the first could not download the Krita Shell Extension
+  from files.kde.org while packaging); record:
+  [1.2.4 release verification](history/release-1.2.4.md).
+- Contents: the Transform Tool start and Recent Images fixes (PR #124),
+  recorded above; the website change was again only the version and
+  release link (tidalboxstudio-web #71, #72).

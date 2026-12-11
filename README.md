@@ -57,7 +57,7 @@ features Solstice adds are described in its [user guides](docs/README.md).
 
 ## Contents
 
-- [What's new in 1.2.3](#whats-new-in-123)
+- [What's new in 1.2.4](#whats-new-in-124)
 - [Highlights](#highlights)
   - [New Features](#new-features)
   - [Ported Plugins](#ported-plugins)
@@ -70,16 +70,22 @@ features Solstice adds are described in its [user guides](docs/README.md).
 - [Supported environment](#supported-environment)
 - [Relationship to Krita](#relationship-to-krita)
 
-## What's new in 1.2.3
+## What's new in 1.2.4
 
-[Solstice 1.2.3](https://github.com/udtren/Solstice/releases/tag/v1.2.3) fixes
-two crashes: Undo after a Transform Tool transform of many layers, and
+[Solstice 1.2.4](https://github.com/udtren/Solstice/releases/tag/v1.2.4)
+makes the Transform Tool start at once with the [GPU engine](docs/gpu-engine.md)
+and Instant Preview off, where it could pause for seconds in an image with
+many layers, and keeps the Recent Images cells on the welcome page at the
+thumbnail width when a recent file has a long name.
+
+It builds on [1.2.3](https://github.com/udtren/Solstice/releases/tag/v1.2.3),
+which fixed two crashes: Undo after a Transform Tool transform of many layers, and
 pasting copied layers that include a transform mask. From upstream Krita it
 also takes the fix for a crash when saving an image with a vector layer at a
 high resolution, and for a memory leak in color smudge brushes with a
 lightness map tip.
 
-It builds on [1.2.2](https://github.com/udtren/Solstice/releases/tag/v1.2.2), which fixed
+Before it, [1.2.2](https://github.com/udtren/Solstice/releases/tag/v1.2.2) fixed
 [Clipping Mask](docs/clipping-mask.md): hidden layers take no part in
 clipping, so a clipped layer above a hidden layer or group clips to the
 nearest visible layer below instead of disappearing, and the canvas is
