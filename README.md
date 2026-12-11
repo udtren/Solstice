@@ -57,7 +57,7 @@ features Solstice adds are described in its [user guides](docs/README.md).
 
 ## Contents
 
-- [What's new in 1.2.2](#whats-new-in-122)
+- [What's new in 1.2.3](#whats-new-in-123)
 - [Highlights](#highlights)
   - [New Features](#new-features)
   - [Ported Plugins](#ported-plugins)
@@ -70,17 +70,24 @@ features Solstice adds are described in its [user guides](docs/README.md).
 - [Supported environment](#supported-environment)
 - [Relationship to Krita](#relationship-to-krita)
 
-## What's new in 1.2.2
+## What's new in 1.2.3
 
-[Solstice 1.2.2](https://github.com/udtren/Solstice/releases/tag/v1.2.2) fixes
+[Solstice 1.2.3](https://github.com/udtren/Solstice/releases/tag/v1.2.3) fixes
+two crashes: Undo after a Transform Tool transform of many layers, and
+pasting copied layers that include a transform mask. From upstream Krita it
+also takes the fix for a crash when saving an image with a vector layer at a
+high resolution, and for a memory leak in color smudge brushes with a
+lightness map tip.
+
+It builds on [1.2.2](https://github.com/udtren/Solstice/releases/tag/v1.2.2), which fixed
 [Clipping Mask](docs/clipping-mask.md): hidden layers take no part in
 clipping, so a clipped layer above a hidden layer or group clips to the
 nearest visible layer below instead of disappearing, and the canvas is
 redrawn when hiding, unclipping, adding, removing or moving a layer changes
 what the layers below it clip.
 
-It builds on [1.2.1](https://github.com/udtren/Solstice/releases/tag/v1.2.1),
-which added the [Docker Tray](docs/docker-tray.md): right-click on
+Before it, [1.2.1](https://github.com/udtren/Solstice/releases/tag/v1.2.1)
+added the [Docker Tray](docs/docker-tray.md): right-click on
 the canvas with a painting tool, or press its shortcut, and the dockers you
 choose open at the cursor in columns, each with its own size, including
 dockers hidden in the main window. Resize them by dragging on the tray. It

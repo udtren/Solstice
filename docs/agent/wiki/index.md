@@ -371,6 +371,8 @@ Document ownership and lifecycle are defined in
   package integrity, website publication.
 - [1.1.1 release verification](history/release-1.1.1.md): CPU performance
   and fix release, package integrity, website publication.
+- [1.2.3 release verification](history/release-1.2.3.md): Transform,
+  paste and vector layer save crash fixes; package checks and the website.
 - [1.2.2 release verification](history/release-1.2.2.md): Clipping Mask
   fix release; package checks and the website.
 - [1.2.1 release verification](history/release-1.2.1.md): the Docker Tray;
