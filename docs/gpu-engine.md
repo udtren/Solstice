@@ -77,6 +77,14 @@ long without AVX2).
   described above, and the Colorize Mask.
 - Perspective, Warp, Cage and Mesh transforms, older Puppet Warp transforms,
   and the preview while editing a transform.
+
+With Instant Preview off, the Transform Tool's preview mode "Accurate with
+Instant Preview" previews at full size in documents the GPU engine
+composites, as "Accurate" does. Preparing the reduced preview read every
+layer back from the graphics card and could delay the start of a transform
+by seconds. At a zoom below 25 % the preview now follows a drag more slowly
+(about 155 ms per update instead of about 47 ms in a 3465 x 1890 test
+document); turn Instant Preview on to keep the reduced preview.
 - Painting the masking brush's mask; animated (`.gih`) and text brush tips;
   the Lightness and Gradient texture modes; the brush Sharpness option.
   Large or densely spaced strokes using them can take time to catch up.

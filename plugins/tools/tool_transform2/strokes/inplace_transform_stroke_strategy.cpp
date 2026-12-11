@@ -59,6 +59,7 @@
 #include "KisAnimAutoKey.h"
 #include "krita_utils.h"
 #include "KisRedrawableLayerInterface.h"
+#include "gpu/KisGpuMergeBatch.h"
 
 
 struct InplaceTransformStrokeStrategy::Private
@@ -297,6 +298,15 @@ int InplaceTransformStrokeStrategy::calculatePreferredLevelOfDetail(const QRect 
     KisLodPreferences lodPreferences = this->currentLodPreferences();
     if (!lodPreferences.lodSupported() ||
         !(lodPreferences.lodPreferred() || m_d->forceLodMode)) return -1;
+
+    // Solstice: forcing the level of detail while Instant Preview is off
+    // rebuilds the LoD planes of every layer of the image when the stroke
+    // starts. With the GPU engine that reads every GPU-resident tile back
+    // (2.4 s on a 110-layer RGBA F16 document). Full-resolution previews
+    // transform on the GPU: as fast as level 1 there, slower than level 2
+    // (docs/agent/wiki/benchmarks/transform-start.md).
+    if (!lodPreferences.lodPreferred() && KisGpuMergeBatch::mayCompositeOnGpu(m_d->imageRoot))
+        return -1;
 
     const int maxSize = 2000;
     const int maxDimension = KisAlgebra2D::maxDimension(srcRect);

@@ -1,6 +1,6 @@
 ---
 type: index
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 # Agent wiki
@@ -244,6 +244,9 @@ Document ownership and lifecycle are defined in
   `KisTransformMask::projection()` is null, so pasting one crashed in
   `KisMimeData::insertMimeLayers()` on `projection()->nonDefaultPixelArea()`;
   empty visual bounds also triggered recentering.
+- [`uniformItemSizes` sizes every item like the last one](pitfalls/uniform-item-sizes-last-item.md):
+  one long file name without spaces at the end of Recent Images made every
+  welcome page cell as wide as that name.
 
 ### Benchmarks
 
@@ -275,6 +278,10 @@ Document ownership and lifecycle are defined in
   unchanged, a few ms of stroke tail for projection Build-up), measured
   without the trace from canvas frames; end-of-stroke medians jump by
   whole frames.
+- [Transform Tool stroke start](benchmarks/transform-start.md): the forced
+  LoD sync of every layer at the start of an in-place transform (2.4 s and
+  38,853 GPU tile downloads on a 110-layer F16 document), and the start
+  without it under the GPU engine (6-9 ms).
 
 ### History
 
