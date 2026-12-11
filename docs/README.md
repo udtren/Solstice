@@ -6,9 +6,11 @@ application, and everything else Solstice shares with Krita, see the
 Technical notes and document roles are in the [agent guide](agent/README.md).
 The Markdown sources in this repository are the maintained originals.
 
-[1.2.2](https://github.com/udtren/Solstice/releases/tag/v1.2.2) fixes
+[1.2.3](https://github.com/udtren/Solstice/releases/tag/v1.2.3) fixes
+crashes in the Transform Tool, paste and vector layer saving. It builds on
+[1.2.2](https://github.com/udtren/Solstice/releases/tag/v1.2.2), which fixed
 [Clipping Mask](clipping-mask.md): hidden layers no longer hide the clipped
-layers above them. It builds on
+layers above them, on
 [1.2.1](https://github.com/udtren/Solstice/releases/tag/v1.2.1), which added the [Docker Tray](docker-tray.md): the dockers you
 choose, at the cursor on right-click, on
 [1.2.0](https://github.com/udtren/Solstice/releases/tag/v1.2.0), which added

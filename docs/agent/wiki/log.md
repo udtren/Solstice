@@ -4223,3 +4223,12 @@ Format: `## YYYY-MM-DD <kind>: <subject>`, then what changed and the sources.
   for null (crashing when pasting a `KisTransformMask`), and empty
   `clipVisualBounds` shifted pasted nodes by `image->bounds().center()`.
   Fixed and covered by `KisClipboardTest::testInsertMimeLayersWithNullProjection`.
+
+## 2026-12-11 ingest: Solstice 1.2.3 released
+
+- Regular GitHub Release `v1.2.3` at `4f018394eec2` (run 48692072415, first
+  attempt passed); record:
+  [1.2.3 release verification](history/release-1.2.3.md).
+- Contents: the 2026-W50 intake (PR #120) and the 2026-12-10 crash fixes
+  (PR #121), both recorded above; the website change was again only the
+  version and release link (tidalboxstudio-web #69, #70).
