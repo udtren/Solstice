@@ -1544,6 +1544,15 @@ LOD 0 and no wrap-around; refusing a path retains CPU processing.
   CPU. `KisFilter::prefersSingleCall()` avoids splitting suitable large filter
   applications. Gaussian Blur/High Pass and the blur part of Unsharp Mask
   benefit; sharpening itself remains CPU.
+- In-place preview level of detail (2026-12-11):
+  `InplaceTransformStrokeStrategy::calculatePreferredLevelOfDetail()` ignores
+  `forceLodMode` ("Accurate with Instant Preview") while Instant Preview is
+  off and `KisGpuMergeBatch::mayCompositeOnGpu()` holds for the image root.
+  The forced level made the last init job run the LoD sync over every layer
+  of the image, which downloads every GPU-resident tile (2.4 s at the first
+  transform after loading a 110-layer F16 document). Level 1 previews were
+  no faster than full-resolution ones on the GPU; level 2 ones were
+  (measurements: [Transform Tool stroke start](wiki/benchmarks/transform-start.md)).
 - Parity/Undo tests and dated acceptance are in
   [the transform/filter phase record](wiki/history/gpu-phases-4.93-.md).
   Affine/Liquify use exact comparisons; Gaussian's approved tolerances are

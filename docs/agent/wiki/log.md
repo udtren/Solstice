@@ -4232,3 +4232,19 @@ Format: `## YYYY-MM-DD <kind>: <subject>`, then what changed and the sources.
 - Contents: the 2026-W50 intake (PR #120) and the 2026-12-10 crash fixes
   (PR #121), both recorded above; the website change was again only the
   version and release link (tidalboxstudio-web #69, #70).
+
+## 2026-12-11 ingest: Transform Tool start lag and Recent Images gaps
+
+- Investigated a long pause when the Transform Tool starts (user report,
+  GPU engine on, Instant Preview off). With the default preview mode
+  "Accurate with Instant Preview" (`forceLodMode`) the in-place stroke uses
+  level of detail 1 or more when the content is wider than 2000 px or the
+  zoom is below 50 %, and its last init job rebuilds the LoD planes of every
+  layer of the image, reading every GPU-resident tile back. Fixed in
+  `InplaceTransformStrokeStrategy::calculatePreferredLevelOfDetail()`: no
+  forced level while Instant Preview is off and the image composites on the
+  GPU. Added [benchmarks/transform-start.md](benchmarks/transform-start.md)
+  and `KisTransformStartBenchmark`.
+- Fixed the wide gaps between Recent Images cells on the welcome page
+  (`RecentItemDelegate` with a fixed width); added
+  [pitfalls/uniform-item-sizes-last-item.md](pitfalls/uniform-item-sizes-last-item.md).

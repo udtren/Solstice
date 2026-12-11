@@ -91,25 +91,21 @@ void ShowNewsAction::enableFromLink(QString unused_url)
     Q_EMIT setChecked(true);
 }
 
-// class to override item height for Breeze since qss seems to not work
+// Solstice: every recent document cell is as wide as its thumbnail. With
+// uniformItemSizes the list view sizes all cells like its last item, and a
+// file name without spaces cannot wrap, so one long name at the end of the
+// list made every cell as wide as that name. Longer names are elided in the
+// middle (textElideMode in KisWelcomePage.ui).
 class RecentItemDelegate : public QStyledItemDelegate
 {
-    int itemHeight = 0;
-
 public:
-    RecentItemDelegate(QObject *parent = 0)
-        : QStyledItemDelegate(parent)
-    {
-    }
+    using QStyledItemDelegate::QStyledItemDelegate;
 
-    void setItemHeight(int itemHeight)
+    QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override
     {
-        this->itemHeight = itemHeight;
-    }
-
-    QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex & /*index*/) const override
-    {
-        return QSize(option.rect.width(), itemHeight);
+        QSize size = QStyledItemDelegate::sizeHint(option, index);
+        size.setWidth(option.decorationSize.width() + option.fontMetrics.height());
+        return size;
     }
 };
 
@@ -132,9 +128,9 @@ KisWelcomePageWidget::KisWelcomePageWidget(QWidget *parent)
     recentDocumentsListView->setViewMode(QListView::IconMode);
     recentDocumentsListView->setSelectionMode(QAbstractItemView::NoSelection);
 
-    //    m_recentItemDelegate.reset(new RecentItemDelegate(this));
-    //    m_recentItemDelegate->setItemHeight(KisRecentDocumentsModelWrapper::ICON_SIZE_LENGTH);
-    //    recentDocumentsListView->setItemDelegate(m_recentItemDelegate.data());
+    // One line of text per cell, elided to the cell width.
+    recentDocumentsListView->setWordWrap(false);
+    recentDocumentsListView->setItemDelegate(new RecentItemDelegate(recentDocumentsListView));
     recentDocumentsListView->setIconSize(
         QSize(KisRecentDocumentsModelWrapper::ICON_SIZE_LENGTH, KisRecentDocumentsModelWrapper::ICON_SIZE_LENGTH));
     recentDocumentsListView->setVerticalScrollMode(QListView::ScrollPerPixel);
