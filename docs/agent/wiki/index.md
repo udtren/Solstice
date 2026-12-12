@@ -1,6 +1,6 @@
 ---
 type: index
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # Agent wiki
@@ -184,6 +184,9 @@ Document ownership and lifecycle are defined in
   updates are cropped to the image bounds, so pixels a group or filter
   layer copied from another document left outside the canvas stayed in
   its thumbnail.
+- [A group left with only masks kept its old pixels](pitfalls/group-with-only-masks.md):
+  `childCount()` counts masks, so deleting a group's last layers kept its
+  original, and the canvas did not change.
 - [Nodes outside the image never render](pitfalls/nodes-outside-the-image.md):
   no update reaches a node that is not in the image's graph, so a script's
   fill layer stays empty there and Merge Down silently does nothing.

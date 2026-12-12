@@ -21,6 +21,9 @@ private Q_SLOTS:
 
     void testCopyToSmallerImageCropsProjection();
 
+    void testRemoveLastLayerKeepingMask_data();
+    void testRemoveLastLayerKeepingMask();
+
 };
 
 #endif
