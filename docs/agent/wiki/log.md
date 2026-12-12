@@ -4258,3 +4258,12 @@ Format: `## YYYY-MM-DD <kind>: <subject>`, then what changed and the sources.
 - Contents: the Transform Tool start and Recent Images fixes (PR #124),
   recorded above; the website change was again only the version and
   release link (tidalboxstudio-web #71, #72).
+
+## 2026-12-12 ingest: deleted layers stayed on the canvas
+
+- Deleting every layer of a group that keeps a Transparency Mask left the
+  canvas and the group's thumbnail unchanged (user report).
+  `KisGroupLayer::originalImpl()` cleared the group's original only when
+  `childCount()` was 0, and masks count; it now checks for child layers.
+  Added `testRemoveLastLayerKeepingMask` and
+  [pitfalls/group-with-only-masks.md](pitfalls/group-with-only-masks.md).

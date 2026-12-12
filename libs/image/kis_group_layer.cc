@@ -29,6 +29,21 @@
 #include <kis_projection_leaf.h>
 #include <kis_abstract_projection_plane.h>
 
+namespace
+{
+// Solstice: whether a layer below the group will compose into its original.
+// Masks are children too, but they never write to it.
+bool hasLayerChildren(const KisNode *group)
+{
+    for (KisNodeSP child = group->firstChild(); child; child = child->nextSibling()) {
+        const KisLayer *layer = qobject_cast<const KisLayer *>(child.data());
+        if (layer && !layer->isFakeNode()) {
+            return true;
+        }
+    }
+    return false;
+}
+} // namespace
 
 struct Q_DECL_HIDDEN KisGroupLayer::Private
 {
@@ -279,7 +294,10 @@ std::tuple<KisPaintDeviceSP, bool> KisGroupLayer::originalImpl() const
     bool ownsOriginal = false;
 
     if (!realOriginal) {
-        if (!childCount() && !m_d->paintDevice->extent().isEmpty()) {
+        // Solstice: nothing else clears the original once the last layer is
+        // gone (KisAsyncMerger::setupProjection() runs only for a child
+        // layer), so a group left with only masks kept its old pixels.
+        if (!hasLayerChildren(this) && !m_d->paintDevice->extent().isEmpty()) {
             m_d->paintDevice->clear();
         }
         realOriginal = m_d->paintDevice;

@@ -130,6 +130,73 @@ void KisGroupLayerTest::testCopyToSmallerImageCropsProjection()
     QCOMPARE(copy->original()->exactBounds(), QRect(0, 0, 100, 100));
 }
 
+#include "kis_pixel_selection.h"
+#include "kis_selection.h"
+#include "kis_transparency_mask.h"
+
+void KisGroupLayerTest::testRemoveLastLayerKeepingMask_data()
+{
+    QTest::addColumn<bool>("withMask");
+    QTest::addColumn<bool>("jugglerPath");
+
+    QTest::newRow("no-mask-command") << false << false;
+    QTest::newRow("mask-command") << true << false;
+    QTest::newRow("no-mask-juggler") << false << true;
+    QTest::newRow("mask-juggler") << true << true;
+}
+
+void KisGroupLayerTest::testRemoveLastLayerKeepingMask()
+{
+    QFETCH(bool, withMask);
+    QFETCH(bool, jugglerPath);
+
+    const QRect imageRect(0, 0, 64, 64);
+    const KoColorSpace *cs = KoColorSpaceRegistry::instance()->rgb8();
+    KisImageSP image =
+        new KisImage(new KisSurrogateUndoStore(), imageRect.width(), imageRect.height(), cs, "remove test");
+
+    KisGroupLayerSP group = new KisGroupLayer(image, "group", OPACITY_OPAQUE_U8);
+    image->addNode(group, image->root());
+
+    // two children, so that the group composes into its own original
+    KisPaintLayerSP paint1 = new KisPaintLayer(image, "paint1", OPACITY_OPAQUE_U8);
+    paint1->paintDevice()->fill(QRect(10, 10, 20, 20), KoColor(Qt::red, cs));
+    KisPaintLayerSP paint2 = new KisPaintLayer(image, "paint2", OPACITY_OPAQUE_U8);
+    paint2->paintDevice()->fill(QRect(30, 30, 20, 20), KoColor(Qt::blue, cs));
+    image->addNode(paint1, group);
+    image->addNode(paint2, group);
+
+    if (withMask) {
+        KisTransparencyMaskSP mask = new KisTransparencyMask(image, "mask");
+        mask->initSelection(group);
+        mask->selection()->pixelSelection()->select(imageRect);
+        image->addNode(mask, group);
+    }
+
+    image->initialRefreshGraph();
+    QVERIFY(!image->projection()->exactBounds().isEmpty());
+
+    // the group's last layers go, its mask stays (user report, 2026-12-12)
+    if (jugglerPath) {
+        // what KisNodeJugglerCompressed's RemoveLayers does: remove without
+        // the command's own updates, then refresh the old parent
+        KisImageLayerRemoveCommand cmd1(image, paint1, false, false);
+        KisImageLayerRemoveCommand cmd2(image, paint2, false, false);
+        image->barrierLock();
+        cmd1.redo();
+        cmd2.redo();
+        image->unlock();
+        image->refreshGraphAsync(group, KisProjectionUpdateFlag::NoFilthy);
+    } else {
+        image->undoAdapter()->addCommand(new KisImageLayerRemoveCommand(image, paint1));
+        image->undoAdapter()->addCommand(new KisImageLayerRemoveCommand(image, paint2));
+    }
+    image->waitForDone();
+
+    QCOMPARE(group->projection()->exactBounds(), QRect());
+    QCOMPARE(image->projection()->exactBounds(), QRect());
+}
+
 SIMPLE_TEST_MAIN(KisGroupLayerTest)
 
 
