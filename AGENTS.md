@@ -183,6 +183,7 @@ maintained references, plans and historical records.
 - Color Reference: [development notes](docs/agent/color-reference.md).
 - Translations: [policy and tooling](docs/agent/translations.md).
 - Document tool state: [development notes](docs/agent/document-tool-state.md).
+- Document close diagnostics: [development notes](docs/agent/document-close-diagnostics.md).
 - Quick Access: [development notes](docs/agent/quick-access.md).
 - Rest Note: [development notes](docs/agent/rest-note.md).
 - Asset Library: [development notes](docs/agent/asset-library.md).

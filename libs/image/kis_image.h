@@ -16,6 +16,7 @@
 
 #include "kis_types.h"
 #include "kis_shared.h"
+#include "KisImageReferenceTracker.h"
 #include "kis_node_graph_listener.h"
 #include "kis_node_facade.h"
 #include "kis_image_interfaces.h"
@@ -1281,5 +1282,39 @@ private:
     class KisImagePrivate;
     KisImagePrivate * m_d;
 };
+
+// Only instrument image ownership. Other KisSharedPtr specializations,
+// including paint devices and layer nodes, stay on the normal hot path.
+template<>
+inline void KisSharedPtr<KisImage>::ref(const KisImageSP *owner, KisImage *image)
+{
+#ifdef HAVE_MEMORY_LEAK_TRACKER
+    KisMemoryLeakTracker::instance()->reference(image, owner);
+#endif
+    if (image) {
+        image->ref();
+        if (KisImageReferenceTracker::enabled) {
+            KisImageReferenceTracker::acquire(image, owner);
+        }
+    }
+}
+
+template<>
+inline bool KisSharedPtr<KisImage>::deref(const KisImageSP *owner, KisImage *image)
+{
+#ifdef HAVE_MEMORY_LEAK_TRACKER
+    KisMemoryLeakTracker::instance()->dereference(image, owner);
+#endif
+    if (image) {
+        if (KisImageReferenceTracker::enabled) {
+            KisImageReferenceTracker::release(image, owner);
+        }
+        if (!image->deref()) {
+            delete image;
+            return false;
+        }
+    }
+    return true;
+}
 
 #endif // KIS_IMAGE_H_

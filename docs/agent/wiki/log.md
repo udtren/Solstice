@@ -4293,3 +4293,10 @@ Format: `## YYYY-MM-DD <kind>: <subject>`, then what changed and the sources.
   transparent neighbours. Mask cancellation must restore the settled image
   and history even when several requests coalesce into one regeneration.
   See [editing and update boundaries](../gpu-engine.md#editing-and-update-boundaries).
+
+## 2026-12-14 ingest — document close diagnostics
+
+- [Weak image probes](pitfalls/image-close-probe.md) need a live owner at
+  construction. Sharing the probe lets callbacks check for delayed release
+  without extending image lifetime. A controlled close traced two different
+  holders back to their acquisition lines and distinguished their lifetimes.
