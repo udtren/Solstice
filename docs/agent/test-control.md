@@ -164,7 +164,7 @@ Verification (2026-10-26, cloud session, no Krita build available):
 | Reference image comparison (QtGui only) | `TestControlImageCompare.{h,cpp}`, `tests/TestControlImageCompareTest.cpp` |
 | Scenario runner (developer tool) | `dev-tools/test-control/run_scenarios.py`, `test_run_scenarios.py` |
 | Paint trace series (developer tool, phase 4) | `dev-tools/test-control/paint_trace_series.py`, `test_paint_trace_series.py`; summaries by `build-tools/paint-trace/summarize.py` |
-| Scenarios (next to the covered feature's tests) | `plugins/paintops/defaultpaintops/brush/tests/scenarios/brush-stroke-undo.json`, `eraser-stroke.json`, `pressure-stroke.json` (with `.expected.json` and `.refs/`), `vector-brush-stroke.json`, `vector-eraser-intersection.json`, `vector-eraser-multibrush.json`, `vector-shape-assistants.json`, `edit-brush-strokes-tool.json`, `vector-join-lines.json`; `libs/ui/tests/scenarios/rect-select-fill.json`; `plugins/tools/selectiontools/tests/scenarios/` (5); `plugins/tools/tool_transform2/tests/scenarios/` (9); `libs/ui/tests/scenarios/lazy-*.json` (4); `plugins/dockers/layerdocker/tests/scenarios/` (1); `plugins/dockers/quickaccess/tests/scenarios/` (3) |
+| Scenarios (next to the covered feature's tests) | `plugins/paintops/defaultpaintops/brush/tests/scenarios/brush-stroke-undo.json`, `eraser-stroke.json`, `pressure-stroke.json` (with `.expected.json` and `.refs/`), `vector-brush-stroke.json`, `vector-eraser-intersection.json`, `vector-eraser-multibrush.json`, `vector-shape-assistants.json`, `edit-brush-strokes-tool.json`, `vector-join-lines.json`; `libs/ui/tests/scenarios/rect-select-fill.json`; `plugins/tools/selectiontools/tests/scenarios/` (6); `plugins/tools/tool_transform2/tests/scenarios/` (9); `libs/ui/tests/scenarios/lazy-*.json` (4); `plugins/dockers/layerdocker/tests/scenarios/` (1); `plugins/dockers/quickaccess/tests/scenarios/` (3) |
 | Object names for the Puppet Warp options (no behavior change) | `plugins/tools/tool_transform2/kis_tool_transform_config_widget.cpp` |
 | Hook in an upstream file | `plugins/extensions/CMakeLists.txt` (`add_subdirectory(testcontrol)` only when `BUILD_WITH_QT6`) |
 
@@ -750,6 +750,35 @@ Scenario texts (undo command names, button and combo texts) are English.
 `--launch` sets the scratch profile's UI language to English; against a
 Solstice running in another language, compare by object name and state, or
 expect the text checks to fail.
+
+### Selection border movement
+
+[selection-border-release.json](../../plugins/tools/selectiontools/tests/scenarios/selection-border-release.json)
+draws and fills a rectangle, moves its border by (60, 40) in one mouse
+move, checks undo and redo, then moves it back with a pen. Both drags
+release immediately. Compare selection bounds and hashes as well as the
+paint layer hash. A `Move` undo entry alone also appeared on a failed drag.
+
+In [KisToolSelectBase](../../libs/ui/tool/kis_tool_select_base.h),
+`continuePrimaryAction()` queues absolute offsets from the press.
+`MoveStrokeStrategy` can defer applying them for 30 ms or while the image
+has updates running. Queue `KisAsynchronousStrokeUpdateHelper::UpdateData(true)`
+after the last move and before `endStroke()` so the worker applies any
+pending offset before it records undo. No new offset is needed on release,
+which can also be a synthetic event on focus loss.
+
+Rebuild and install `kritaselectiontools` and `kritavisionml` after editing
+this template. For a manual check, try short and slow border drags in both
+vector and pixel modes, then hold Ctrl before pressing on the border to
+replace the rectangle with default shortcuts.
+
+Windows 11, 2026-12-14, Qt 6.8, CPU engine, fresh profile. Before the fix
+the scenario failed at step 12, with the origin still at (20, 20) after
+a drag to (80, 60). It passed three times after the fix. In a separate
+two-layer check all 24 border drags reached the requested offset across
+both selection modes, simulated mouse and pen, and one, five and twenty
+moves per drag. The active layer and projection hashes stayed unchanged.
+Physical tablet input remains unverified.
 
 ### Recorded values and reference images
 

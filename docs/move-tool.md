@@ -43,3 +43,13 @@ still stays.
 The copy cannot be rotated or scaled while you drag it. For that, use
 **Edit > Paste into Active Layer** (`Ctrl+Shift+V`) after copying, which
 opens the copy in the Transform Tool.
+
+## Moving just the selection outline
+
+Keep the **Rectangular Selection Tool** active and point at the selection
+border. When the move cursor appears, drag the outline to its new position.
+The artwork stays in place. **Undo** returns the outline to its old position.
+
+To start a new rectangle on the border, hold **Ctrl** before pressing the
+mouse button or touching the pen to the canvas. This uses the default
+selection shortcuts.

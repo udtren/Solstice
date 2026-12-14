@@ -1,6 +1,6 @@
 ---
 type: pitfall
-updated: 2026-11-03
+updated: 2026-12-14
 sources:
   - libs/ui/input/kis_input_manager.cpp (KisInputManager::eventFilter, eventFilterImpl, TabletPress/TabletRelease cases)
   - libs/ui/input/kis_input_manager_p.cpp (EventEater::eventFilter, ProximityNotifier::eventFilter, CanvasSwitcher::addCanvas, allowMouseEvents, fixShortcutMatcherModifiersState)
@@ -19,6 +19,7 @@ sources:
   - libs/ui/KisSolsticeLazyTools.cpp (showRenameDialog, exec())
   - libs/ui/input/kis_input_manager.cpp (compressMoveEventCommon, MouseButtonRelease)
   - docs/agent/test-control.md
+  - libs/ui/tool/kis_tool_select_base.h (endPrimaryAction), libs/ui/tool/strokes/move_stroke_strategy.cpp (tryPostUpdateJob)
   - docs/agent/paint-trace-baseline-runs.md (Trace overhead, Linux; held times)
   - Windows run of phases 1-4, 2026-10-28 (fresh profiles, GPU prompt, safe asserts)
   - libs/ui/KisGpuEngineUi.cpp (offerConversion), plugins/extensions/testcontrol/TestControlDocumentTools.cpp (viewReset)
@@ -207,7 +208,7 @@ combo box when imitating a choice (test control's `ui_set` does).
 
 ## A result one step short has more than one cause
 
-Two separate mechanisms end a synthetic drag short, and they look alike
+Three separate mechanisms can end a synthetic drag short, and they look alike
 (the result is a whole number of drag steps off):
 
 - **The input manager holds a move.** For tools that do not ask for
@@ -229,6 +230,11 @@ Two separate mechanisms end a synthetic drag short, and they look alike
   before), and repeat the pass: with Apply as a separate tool call, a
   scenario caught the bug in 1 of 20 runs; with Return in the same call,
   uneven timing and five passes, in 9 of 10.
+- **The stroke postpones the move.** A selection border drag can reach
+  the worker in full while the actual mask still sits at its last preview
+  position. A single move followed by a pause can expose this too. Waiting
+  for the image to go idle after release cannot recover a missing final
+  update. See [selection border movement](../../test-control.md#selection-border-movement).
 
 Before blaming the input path, trace where the moves arrive: a gdb `dprintf`
 on the strategy's `continuePrimaryAction(KoPointerEvent *)` and

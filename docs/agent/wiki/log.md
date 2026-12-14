@@ -4300,3 +4300,9 @@ Format: `## YYYY-MM-DD <kind>: <subject>`, then what changed and the sources.
   construction. Sharing the probe lets callbacks check for delayed release
   without extending image lifetime. A controlled close traced two different
   holders back to their acquisition lines and distinguished their lifetimes.
+
+## 2026-12-14 ingest — selection border movement
+
+- [A drag that ends short](pitfalls/synthetic-canvas-input.md#a-result-one-step-short-has-more-than-one-cause)
+  can lose its last offset in the stroke even when the input manager
+  delivers every move. Check the final mask and its undo history together.
