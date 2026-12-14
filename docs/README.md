@@ -6,9 +6,11 @@ application, and everything else Solstice shares with Krita, see the
 Technical notes and document roles are in the [agent guide](agent/README.md).
 The Markdown sources in this repository are the maintained originals.
 
-[1.2.4](https://github.com/udtren/Solstice/releases/tag/v1.2.4) makes the
-Transform Tool start at once with the [GPU engine](gpu-engine.md) and evens
-out the Recent Images cells. It builds on
+[1.2.5](https://github.com/udtren/Solstice/releases/tag/v1.2.5) fixes
+groups left with only masks, mirrored brush dabs and selection border moves.
+It builds on [1.2.4](https://github.com/udtren/Solstice/releases/tag/v1.2.4),
+which made the Transform Tool start at once with the [GPU engine](gpu-engine.md) and evened
+out the Recent Images cells, on
 [1.2.3](https://github.com/udtren/Solstice/releases/tag/v1.2.3), which fixed
 crashes in the Transform Tool, paste and vector layer saving, on
 [1.2.2](https://github.com/udtren/Solstice/releases/tag/v1.2.2), which fixed

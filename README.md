@@ -57,7 +57,7 @@ features Solstice adds are described in its [user guides](docs/README.md).
 
 ## Contents
 
-- [What's new in 1.2.4](#whats-new-in-124)
+- [What's new in 1.2.5](#whats-new-in-125)
 - [Highlights](#highlights)
   - [New Features](#new-features)
   - [Ported Plugins](#ported-plugins)
@@ -70,16 +70,22 @@ features Solstice adds are described in its [user guides](docs/README.md).
 - [Supported environment](#supported-environment)
 - [Relationship to Krita](#relationship-to-krita)
 
-## What's new in 1.2.4
+## What's new in 1.2.5
 
-[Solstice 1.2.4](https://github.com/udtren/Solstice/releases/tag/v1.2.4)
-makes the Transform Tool start at once with the [GPU engine](docs/gpu-engine.md)
+[Solstice 1.2.5](https://github.com/udtren/Solstice/releases/tag/v1.2.5)
+clears a group when its last layer is deleted and only masks remain, keeps
+mirrored brush dabs apart, applies the final position of a selection border
+move, speeds up preview and undo bookkeeping in large layer stacks, and takes
+two crash fixes from upstream Krita.
+
+It builds on [1.2.4](https://github.com/udtren/Solstice/releases/tag/v1.2.4),
+which made the Transform Tool start at once with the [GPU engine](docs/gpu-engine.md)
 and Instant Preview off, where it could pause for seconds in an image with
 many layers, and keeps the Recent Images cells on the welcome page at the
 thumbnail width when a recent file has a long name.
 
-It builds on [1.2.3](https://github.com/udtren/Solstice/releases/tag/v1.2.3),
-which fixed two crashes: Undo after a Transform Tool transform of many layers, and
+Before it, [1.2.3](https://github.com/udtren/Solstice/releases/tag/v1.2.3)
+fixed two crashes: Undo after a Transform Tool transform of many layers, and
 pasting copied layers that include a transform mask. From upstream Krita it
 also takes the fix for a crash when saving an image with a vector layer at a
 high resolution, and for a memory leak in color smudge brushes with a
