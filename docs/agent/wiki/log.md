@@ -4278,3 +4278,5 @@ Format: `## YYYY-MM-DD <kind>: <subject>`, then what changed and the sources.
   its master commit by the collector: U-2026W51-02 is the same patch as the
   undecided U-2026W50-04 and came back as a new item. The ledger records the
   master commit as adopted with the backport, so it is not reported again.
+- Checked in the application by the user on 2026-12-14: a tool shortcut
+  after closing a canvas, and moving and resizing a vector shape with undo.
