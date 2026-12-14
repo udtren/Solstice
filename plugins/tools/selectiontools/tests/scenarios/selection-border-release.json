@@ -1,0 +1,47 @@
+{
+  "format": "solstice-test-control-scenario",
+  "version": 1,
+  "name": "selection-border-release",
+  "description": "A single fast move on the selection border must reach its target even if the preview has not updated.",
+  "covers": "Selection mask movement with mouse and pen, undo, redo and unchanged layer pixels",
+  "steps": [
+    {"call": "document_new", "args": {"width": 200, "height": 160}},
+    {"call": "view_reset", "args": {"width": 1920, "height": 1080}},
+    {"call": "tool_activate", "args": {"id": "KisToolSelectRectangular"}},
+    {"call": "input_drag", "args": {"from": {"x": 20, "y": 20}, "to": {"x": 100, "y": 80}}},
+    {"call": "wait_idle"},
+    {"call": "action_trigger", "args": {"name": "fill_selection_foreground_color"}},
+    {"call": "wait_idle"},
+    {"call": "query_pixels", "expect": {"opaquePixels": 4800}, "save": {"paint": "sha256"}},
+    {"call": "query_state", "expect": {
+      "selection.bounds": {"equals": {"x": 20, "y": 20, "width": 80, "height": 60}},
+      "undo.count": 2
+    }, "save": {"original": "selection.sha256"}},
+    {"call": "input_drag", "args": {
+      "from": {"x": 100, "y": 50}, "to": {"x": 160, "y": 90},
+      "steps": 1, "realtime": false, "releaseDelayMs": 0
+    }, "expect": {"pointsOutsideCanvas": 0}},
+    {"call": "wait_idle"},
+    {"call": "query_state", "expect": {
+      "selection.bounds": {"equals": {"x": 80, "y": 60, "width": 80, "height": 60}},
+      "selection.selectedPixels": 4800, "undo.count": 3, "undo.lastCommand": "Move"
+    }, "save": {"moved": "selection.sha256"}},
+    {"call": "query_pixels", "expect": {"sha256": "$paint"}},
+    {"call": "action_trigger", "args": {"name": "edit_undo"}},
+    {"call": "wait_idle"},
+    {"call": "query_state", "expect": {"undo.index": 2, "selection.sha256": "$original"}},
+    {"call": "action_trigger", "args": {"name": "edit_redo"}},
+    {"call": "wait_idle"},
+    {"call": "query_state", "expect": {"undo.index": 3, "selection.sha256": "$moved"}},
+    {"call": "input_drag", "args": {
+      "device": "tablet", "from": {"x": 160, "y": 90}, "to": {"x": 100, "y": 50},
+      "steps": 1, "realtime": false, "releaseDelayMs": 0
+    }, "expect": {"pointsOutsideCanvas": 0}},
+    {"call": "wait_idle"},
+    {"call": "query_state", "expect": {
+      "selection.sha256": "$original", "undo.count": 4, "undo.lastCommand": "Move"
+    }},
+    {"call": "query_pixels", "expect": {"sha256": "$paint"}},
+    {"call": "document_close"}
+  ]
+}

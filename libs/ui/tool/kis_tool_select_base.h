@@ -17,6 +17,7 @@
 #include "KisViewManager.h"
 #include "kis_selection_manager.h"
 #include "kis_selection_modifier_mapper.h"
+#include "KisAsynchronousStrokeUpdateHelper.h"
 #include "strokes/move_stroke_strategy.h"
 #include "kis_image.h"
 #include "kis_cursor.h"
@@ -438,6 +439,8 @@ public:
     void endPrimaryAction(KoPointerEvent *event) override
     {
         if (isMovingSelection()) {
+            // Apply any offset still waiting for the next preview update before recording undo.
+            this->image()->addJob(m_moveStrokeId, new KisAsynchronousStrokeUpdateHelper::UpdateData(true));
             this->image()->endStroke(m_moveStrokeId);
             m_moveStrokeId.clear();
             this->endMoveSelectionInteraction();
