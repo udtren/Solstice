@@ -28,6 +28,8 @@ settings through saved exports.
 ## Getting started
 
 - [Trial builds](test-builds.md): download, extract and start Solstice.
+- [Document close diagnostics](document-close-diagnostics.md) explains how
+  to collect a report if an image stays alive after closing its document.
 - [Settings folder](settings-folder.md): where Solstice keeps its settings
   and resources, and importing a Krita profile.
 - [Versions](versioning.md): Solstice's version number, and the News area

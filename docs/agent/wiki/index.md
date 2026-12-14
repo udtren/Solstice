@@ -138,6 +138,8 @@ Document ownership and lifecycle are defined in
   test environment (filter registry in plugin tests, per-case output),
   installation (including plugins after a vtable change), smart-pointer
   default arguments and lambda captures.
+- [Observing an image after document close](pitfalls/image-close-probe.md):
+  copying a weak image pointer can touch the dying image.
 - [No strong image reference during a copy](pitfalls/strong-image-ref-during-copy.md):
   `toStrongRef()` in code reached from `setImage()` deletes an image whose
   copy constructor is still running (crash on saving clipped layers; freeze

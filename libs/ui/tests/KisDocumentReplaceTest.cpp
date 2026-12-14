@@ -48,7 +48,38 @@ void KisDocumentReplaceTest::testCopyFromDocument()
     QCOMPARE(oldNodes.size(), newNodes.size());
 
     KisPart::instance()->removeDocument(anotherDoc);
+    KisImageWSP weak = m_doc->image();
     finalize();
+    QVERIFY(!weak.isValid());
+}
+
+void KisDocumentReplaceTest::testImageReferenceTracking()
+{
+    const bool trace = qEnvironmentVariableIntValue("SOLSTICE_TRACE_IMAGE_REFS") == 1;
+    QCOMPARE(KisImageReferenceTracker::enabled, trace);
+    auto space = KoColorSpaceRegistry::instance()->rgb8();
+    KisImageSP first = new KisImage(nullptr, 16, 16, space, "first");
+    KisImageSP second = new KisImage(nullptr, 16, 16, space, "second");
+    KisImageWSP weak = first;
+    KisImageSP holder = weak.toStrongRef();
+    QCOMPARE(first->refCount(), 2);
+    const auto owners = KisImageReferenceTracker::describe(first.data(), &first);
+    QCOMPARE(owners.size(), trace ? 1 : 0);
+    if (trace) {
+        QVERIFY(
+            owners.first().startsWith(QStringLiteral("holder=0x%1 ").arg(reinterpret_cast<quintptr>(&holder), 0, 16)));
+#ifdef Q_OS_WIN
+        QVERIFY(owners.first().contains(QStringLiteral("+0x")));
+#endif
+    }
+    holder = second;
+    QVERIFY(KisImageReferenceTracker::describe(first.data(), &first).isEmpty());
+    first.clear();
+    QVERIFY(!weak.isValid());
+    QCOMPARE(KisImageReferenceTracker::describe(second.data(), &second).size(), trace ? 1 : 0);
+    holder.clear();
+    QVERIFY(KisImageReferenceTracker::describe(second.data(), &second).isEmpty());
+    QCOMPARE(second->refCount(), 1);
 }
 
 KISTEST_MAIN(KisDocumentReplaceTest)

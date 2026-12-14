@@ -20,6 +20,7 @@ class KisDocumentReplaceTest : public QObject
 
 private Q_SLOTS:
     void testCopyFromDocument();
+    void testImageReferenceTracking();
 
 private:
     KisDocument *m_doc;

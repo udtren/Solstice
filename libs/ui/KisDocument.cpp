@@ -54,6 +54,8 @@
 
 #include <QTextBrowser>
 #include <QApplication>
+#include <QAtomicInt>
+#include <QSharedPointer>
 #include <QBuffer>
 #include <QStandardPaths>
 #include <QDir>
@@ -653,6 +655,27 @@ KisDocument::KisDocument(const KisDocument &rhs, bool addStorage)
     }
 }
 
+namespace
+{
+void logImageClose(int id, const QString &message)
+{
+    const QString line = QStringLiteral("[ImageClose] id=%1 %2").arg(id).arg(message);
+    KisUsageLogger::log(line);
+    qWarning().noquote() << line;
+}
+
+void checkImageReleaseLater(int id, const QSharedPointer<KisImageWSP> &probe, int delay)
+{
+    if (!qApp || QCoreApplication::closingDown()) {
+        return;
+    }
+    QTimer::singleShot(delay, qApp, [id, probe, delay] {
+        const bool alive = probe->isValid();
+        logImageClose(id, QStringLiteral("afterMs=%1 alive=%2").arg(delay).arg(alive));
+    });
+}
+} // namespace
+
 KisDocument::~KisDocument()
 {
     d->documentIsClosing = true;
@@ -678,6 +701,7 @@ KisDocument::~KisDocument()
     delete d->koShapeController;
 
     if (d->image) {
+        const int refsBeforeNotify = d->image->refCount();
         d->image->animationInterface()->blockBackgroundFrameGeneration();
 
         d->image->notifyAboutToBeDeleted();
@@ -698,16 +722,49 @@ KisDocument::~KisDocument()
         d->image->waitForDone();
 
         // clear undo commands that can still point to the image
+        const int refsBeforeUndo = d->image->refCount();
         d->undoStack->clear();
         d->image->waitForDone();
 
         KisImageWSP sanityCheckPointer = d->image;
-        Q_UNUSED(sanityCheckPointer);
+        const int refsBeforeRelease = d->image->refCount();
+        const bool heldForSaving = d->savingImage == d->image;
+        QSharedPointer<KisImageWSP> probe;
+        QStringList owners;
+        if (refsBeforeRelease > 1) {
+            // Copying a KisImageWSP touches the image. Create it while we still
+            // own the image and share only the probe across timer callbacks.
+            probe = QSharedPointer<KisImageWSP>::create(d->image);
+            if (KisImageReferenceTracker::enabled) {
+                owners = KisImageReferenceTracker::describe(d->image.data(), &d->image);
+            }
+        }
 
         // The following line trigger the deletion of the image
         d->image.clear();
 
         // check if the image has actually been deleted
+        if (sanityCheckPointer.isValid()) {
+            static QAtomicInt nextId{0};
+            const int id = nextId.fetchAndAddRelaxed(1) + 1;
+            logImageClose(
+                id,
+                QStringLiteral(
+                    "refsBeforeNotify=%1 refsBeforeUndo=%2 refsBeforeRelease=%3 savingImage=%4 batch=%5 trace=%6")
+                    .arg(refsBeforeNotify)
+                    .arg(refsBeforeUndo)
+                    .arg(refsBeforeRelease)
+                    .arg(heldForSaving)
+                    .arg(d->batchMode)
+                    .arg(KisImageReferenceTracker::enabled));
+            for (const QString &owner : owners) {
+                logImageClose(id, owner);
+            }
+            if (probe) {
+                checkImageReleaseLater(id, probe, 250);
+                checkImageReleaseLater(id, probe, 5000);
+            }
+        }
         KIS_SAFE_ASSERT_RECOVER_NOOP(!sanityCheckPointer.isValid());
     }
 
