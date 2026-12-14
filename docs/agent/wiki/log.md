@@ -4267,3 +4267,16 @@ Format: `## YYYY-MM-DD <kind>: <subject>`, then what changed and the sources.
   `childCount()` was 0, and masks count; it now checks for child layers.
   Added `testRemoveLastLayerKeepingMask` and
   [pitfalls/group-with-only-masks.md](pitfalls/group-with-only-masks.md).
+
+## 2026-12-14 ingest: upstream intake 2026-W51 (items 01 and 02)
+
+- Adopted U-2026W51-01 (null tool proxy after a canvas closes, BUG 528462)
+  and 02 (interaction strategy cleared before its command, BUG 528799);
+  rows in the [ledger](../upstream-intake.md#ledger). The other items were
+  reviewed, not decided.
+- A krita/6.0 backport without a `cherry picked from` line is not matched to
+  its master commit by the collector: U-2026W51-02 is the same patch as the
+  undecided U-2026W50-04 and came back as a new item. The ledger records the
+  master commit as adopted with the backport, so it is not reported again.
+- Checked in the application by the user on 2026-12-14: a tool shortcut
+  after closing a canvas, and moving and resizing a vector shape with undo.
