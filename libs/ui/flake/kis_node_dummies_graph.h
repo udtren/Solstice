@@ -9,6 +9,7 @@
 
 #include <QList>
 #include <QMap>
+#include <memory>
 
 #include "kritaui_export.h"
 #include "kis_types.h"
@@ -63,6 +64,11 @@ public:
 
     bool isGUIVisible(bool showGlobalSelection) const;
 
+    // Filtered rows in the Layers docker, counted from the top of the stack.
+    int visibleChildCount(bool showGlobalSelection) const;
+    KisNodeDummy *visibleChildAt(int row, bool showGlobalSelection) const;
+    int visibleChildRow(KisNodeDummy *child, bool showGlobalSelection) const;
+
 private:
     friend class KisNodeShapesGraph; // for ::nodeShape() method
     friend class KisNodeShapesGraphTest;
@@ -70,6 +76,9 @@ private:
 
     friend class KisNodeDummiesGraph;
     QList<KisNodeDummy*> m_children;
+    struct VisibleChildren;
+    const VisibleChildren &visibleChildren(bool showGlobalSelection) const;
+    mutable std::unique_ptr<VisibleChildren> m_visibleChildren;
 
     KisNodeShape *m_nodeShape;
     KisNodeSP m_node;

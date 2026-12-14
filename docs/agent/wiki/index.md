@@ -1,6 +1,6 @@
 ---
 type: index
-updated: 2026-12-12
+updated: 2026-12-14
 ---
 
 # Agent wiki
@@ -285,6 +285,8 @@ Document ownership and lifecycle are defined in
   LoD sync of every layer at the start of an in-place transform (2.4 s and
   38,853 GPU tile downloads on a 110-layer F16 document), and the start
   without it under the GPU engine (6-9 ms).
+- [Layer stack bookkeeping](benchmarks/layer-stack-bookkeeping.md) covers
+  dirty rectangles for multi-node transforms and Layers docker row lookup.
 
 ### History
 

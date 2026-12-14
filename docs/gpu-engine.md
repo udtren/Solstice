@@ -23,6 +23,11 @@ On RGBA 32-bit and 16-bit float layers:
   with selections, alpha lock, channel locks, mirror painting, Erase and the
   default Alpha Darken painting. Brushes with a masking brush use it too: the
   mask itself is painted on the CPU and combined with the stroke on the GPU.
+  Large mirrored strokes keep the original tip orientation on subsequent
+  dabs even when a large selection requires separate mirror passes.
+  For small tips without a mask or mirroring, Solstice can process several
+  queued pen movements together. The first dab and the end of the stroke
+  still trigger an immediate update.
 - **Brush dabs** are generated on the GPU instead of uploaded:
   - circle, Gaussian and soft auto-brush tips;
   - pattern textures, in every texturing mode except Lightness and Gradient;
@@ -178,6 +183,19 @@ before, 9 ms now (2026-11-13, development build).
 From pen input to the displayed frame, the GPU brush is faster (next
 section). Results vary with workload and hardware.
 
+### Editing large layer stacks
+
+The Layers docker reuses its list of visible top-level rows until the
+stack or the display of the global selection changes. When you transform
+several layers together, Solstice also combines their update areas in
+layer order for the preview and Undo. These changes apply with the GPU
+engine on or off. The time to redraw the artwork still depends on its size,
+effects and visible layers.
+
+When you resume a transform, changing the resampling filter in Free or
+Perspective mode, the Warp model or strength, or the final Cage precision
+counts as an edit even if the control points stay in place.
+
 ## Input to display
 
 How long it takes from a pen movement until the painted pixels are handed to
@@ -193,8 +211,9 @@ median of the strokes' medians, ms):
 | 256px Wash | 22.5 | 21.2 | 5.6 |
 
 The end point is Qt's frame swap, not light leaving the screen, and the
-strokes were drawn by hand. The CPU brush has since been changed to start its
-updates sooner; its current times have not been measured.
+strokes were drawn by hand. Since these measurements, the CPU brush starts
+its updates sooner and the GPU brush can combine queued input for small
+tips. These timings predate both changes.
 
 ## Turning it on or off
 

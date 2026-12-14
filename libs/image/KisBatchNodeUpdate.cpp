@@ -7,7 +7,8 @@
 #include "KisBatchNodeUpdate.h"
 
 #include "kis_node.h"
-#include "kis_layer_utils.h"
+#include <QHash>
+#include <algorithm>
 
 KisBatchNodeUpdate::KisBatchNodeUpdate(const std::vector<std::pair<KisNodeSP, QRect>> &rhs)
     : std::vector<std::pair<KisNodeSP, QRect>>(rhs)
@@ -27,28 +28,53 @@ void KisBatchNodeUpdate::compress()
 
 KisBatchNodeUpdate KisBatchNodeUpdate::compressed() const
 {
-    KisBatchNodeUpdate newUpdateData;
-
-    KisNodeList rootNodes;
-
-    std::transform(begin(), end(), std::back_inserter(rootNodes),
-              [] (const std::pair<KisNodeSP, QRect> &update) {return update.first; });
-
-    rootNodes = KisLayerUtils::sortAndFilterMergeableInternalNodes(rootNodes, true);
-
-    Q_FOREACH (KisNodeSP root, rootNodes) {
-        QRect dirtyRect;
-
-        for (auto it = begin(); it != end(); ++it) {
-            if (it->first == root || KisLayerUtils::checkIsChildOf(it->first, {root})) {
-                dirtyRect |= it->second;
-            }
-        }
-
-        newUpdateData.push_back(std::make_pair(root, dirtyRect));
+    if (size() < 2) {
+        return *this;
     }
 
-    return newUpdateData;
+    QHash<const KisNode *, QRect> pending;
+    pending.reserve(size());
+    for (const auto &update : *this) {
+        pending[update.first.data()] |= update.second;
+    }
+
+    // Visit the tree in layer order, accumulating each update into its
+    // highest selected ancestor. nextSibling() searches the list on every
+    // step, so use indexed children even for a flat stack.
+    KisBatchNodeUpdate result;
+    result.reserve(pending.size());
+    const auto visit = [&](auto &&self, const KisNodeSP &node, QRect *ancestor) -> void {
+        auto it = pending.find(node.data());
+        if (it != pending.end()) {
+            if (!ancestor) {
+                result.addUpdate(node, it.value());
+                ancestor = &result.back().second; // reserve above keeps this stable
+            } else {
+                *ancestor |= it.value();
+            }
+            pending.erase(it);
+        }
+        const quint32 count = node->childCount();
+        for (quint32 i = 0; i < count && !pending.isEmpty(); ++i) {
+            if (auto child = node->at(i)) {
+                self(self, child, ancestor);
+            }
+        }
+    };
+
+    // Normally all nodes belong to one image. Keep detached subtrees too.
+    for (const auto &update : *this) {
+        if (pending.isEmpty())
+            break;
+        if (!pending.contains(update.first.data()))
+            continue;
+        KisNodeSP root = update.first;
+        while (auto parent = root->parent()) {
+            root = parent;
+        }
+        visit(visit, root, nullptr);
+    }
+    return result;
 }
 
 KisBatchNodeUpdate &KisBatchNodeUpdate::operator|=(const KisBatchNodeUpdate &rhs)
@@ -64,15 +90,17 @@ KisBatchNodeUpdate &KisBatchNodeUpdate::operator|=(const KisBatchNodeUpdate &rhs
     if (size() <= 1)
         return *this;
 
-    for (auto prevIt = begin(), it = next(prevIt); it != end();) {
-        if (prevIt->first == it->first) {
-            prevIt->second |= it->second;
-            it = erase(it);
+    auto out = begin();
+    for (auto it = std::next(out); it != end(); ++it) {
+        if (out->first == it->first) {
+            out->second |= it->second;
         } else {
-            ++prevIt;
-            ++it;
+            ++out;
+            if (out != it)
+                *out = std::move(*it);
         }
     }
+    erase(std::next(out), end());
 
     return *this;
 }

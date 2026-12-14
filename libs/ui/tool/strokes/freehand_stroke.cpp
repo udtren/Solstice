@@ -439,7 +439,14 @@ void FreehandStrokeStrategy::tryDoUpdate(bool forceEnd)
     if (!entryLock.owns_lock()) return;
 
     if (m_d->needsAsynchronousUpdates) {
-        if (forceEnd || m_d->timeSinceLastUpdate.elapsed() > m_d->currentUpdatePeriod) {
+        const qint64 elapsed = m_d->timeSinceLastUpdate.elapsed();
+        // Only Data jobs use UNIQUELY_CONCURRENT here. Each one triggers
+        // another update, so an idle pen never has to wait for the timer.
+        if (!forceEnd && m_d->currentUpdatePeriod == FreehandStrokeRunnableJobDataWithUpdate::CoalesceQueuedInput
+            && elapsed == 0 && hasUpcomingUniqueJob()) {
+            return;
+        }
+        if (forceEnd || elapsed > m_d->currentUpdatePeriod) {
             m_d->timeSinceLastUpdate.restart();
 
             for (int i = 0; i < numMaskedPainters(); i++) {

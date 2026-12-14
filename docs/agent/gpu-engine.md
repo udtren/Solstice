@@ -542,11 +542,31 @@ Continuous and Modulo Continuous ("All other blend modes").
 - GPU brush submissions use three contexts and a bounded upload pool
   (64 MiB). Masked strokes that cannot use GPU masking use CPU Wash preview/final merge
   via `setTemporaryTargetPaintedOnCpu()`; supported GPU masking is below.
+- `KisDabRenderingQueue::takeReadyDabs` must isolate mutable dabs from the
+  source retained by `cleanPaintedDabs`. A count limit or the 32 MiB source
+  budget can cut a run of copies before a later independent source. Share a
+  single private device across the returned tail so each reflection flips
+  it once. Keep `testMirrorAcrossBatchBoundary` in the queue suite.
 - GPU minimum/start update periods default to -1 (immediate), CPU minimum
   to 0 with the adaptive period retained. Overrides include
   `KRITA_GPU_BRUSH_MIN_UPDATE_MS` and `KRITA_CPU_BRUSH_MIN_UPDATE_MS`.
   The early first update and after-batch retry apply to both paths.
   Masked GPU strokes keep the adaptive period.
+- After the first unmasked, unmirrored GPU batch with an average dab size
+  up to 96 px and no prepared backlog, the default allows coalescing within
+  the same millisecond. `KisStroke::hasUpcomingUniqueJob` looks past
+  concurrent generation jobs in the first 16 queued jobs. A sequential
+  job, barrier, idle queue or forced update prevents deferral.
+  `FreehandStrokeStrategy::Data` is the uniquely concurrent input here
+  and always triggers an update. An explicit GPU period, including -1,
+  disables this scheduling hint. Keep tests for idle input and stroke end.
+- Regression workload on 2026-12-14 (RTX PRO 6000 Blackwell, Windows,
+  RelWithDebInfo), `KisGpuStrokeTest testStroke:64-buildup testStroke:64-wash`,
+  `KRITA_GPU_STROKE_REPEATS=9`, GPU projection and brush. The default took
+  4.00 ms and 13 submissions for Buildup, 4.61 ms and 26 for Wash. With
+  `KRITA_GPU_BRUSH_MIN_UPDATE_MS=-1` the medians were 5.71 ms and 63,
+  8.02 ms and 103 respectively. These are completed synthetic strokes
+  without a canvas. Do not infer changes to pen-to-display timing.
 - Keep full-stroke and asynchronous job coverage (`KisGpuStrokeTest`,
   `KisGpuBrushJobsTest`, dab queue and freehand stroke tests), not only the
   compositor microtests. See the phase records for trace evidence and the
@@ -1519,6 +1539,29 @@ include bit-exact checks; FFT-vs-spatial Gaussian convolution uses a tolerance.
 See [parity techniques](wiki/concepts/cpu-gpu-bit-parity.md).
 
 ## Transforms and Gaussian convolution
+
+### Editing and update boundaries
+
+- `ToolTransformArgs::isSameMode` compares the resampling filter in Free
+  and Perspective, camera depth in Free, model and alpha in Warp and
+  legacy Puppet, and final pixel precision in Cage. Preview precision
+  and unused MLS settings on a Puppet mesh do not change the final image.
+- `KisBatchNodeUpdate::compressed` unions duplicate entries before visiting
+  indexed children in layer order. All affected descendants contribute to
+  their highest selected ancestor. Keep the result vector reserved while
+  passing pointers to its rectangles. `KisNodeDummy` separately caches the
+  hidden root's visible rows for the Layers docker, invalidating them on
+  graph edits and changes to global selection visibility. See the
+  [layer stack measurements](wiki/benchmarks/layer-stack-bookkeeping.md).
+- Run `kis_perspective_transform_worker_test` and `TransformStrokeStrategyTest`
+  through CTest. A one-pixel bilinear footprint extends past the old PNG's
+  clipped edge. Verify the edge against transparent neighbours and compare
+  the whole result with partial rendering. For mask cancellation compare
+  settled pixels, the matrix and the top undo command at LoD 0 and 2.
+  A refresh request after removing the preview override can precede the
+  explicit update. Require one actual recalculation and zero delayed ones.
+
+### GPU paths
 
 These implemented paths are distinct from merely batching CPU readback.
 They require supported RGBA F32/F16 tiles, a healthy backend, `shaderFloat64`,

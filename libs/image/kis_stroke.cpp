@@ -280,6 +280,19 @@ KisStrokeJobData::Sequentiality KisStroke::nextJobSequentiality() const
         m_jobsQueue.head()->sequentiality() : KisStrokeJobData::SEQUENTIAL;
 }
 
+bool KisStroke::hasUpcomingUniqueJob() const
+{
+    // Dab generation is prepended to the input stream. Inspect a bounded
+    // prefix, stopping at any sequential job (including a forced update).
+    const int limit = qMin(16, int(m_jobsQueue.size()));
+    for (int i = 0; i < limit; ++i) {
+        const auto type = m_jobsQueue.at(i)->sequentiality();
+        if (type != KisStrokeJobData::CONCURRENT)
+            return type == KisStrokeJobData::UNIQUELY_CONCURRENT;
+    }
+    return false;
+}
+
 int KisStroke::nextJobLevelOfDetail() const
 {
     return !m_jobsQueue.isEmpty() ?

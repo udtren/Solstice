@@ -13,6 +13,7 @@
 #include <testutil.h>
 #include "kistest.h"
 #include "kis_transform_mask.h"
+#include "kis_transform_mask_params_interface.h"
 #include "KisTransformMaskTestingListener.h"
 
 #include "kis_paint_device_debug_utils.h"
@@ -61,6 +62,13 @@ public:
     QVector<TestPlan> m_testPlan;
     int m_lodLevel = 0;
 
+    void testCancellation(int iteration)
+    {
+        m_cancelIteration = iteration;
+        setCancelOnIteration(iteration);
+        testSimpleStrokeCancelled();
+    }
+
 protected:
 
     void initImage(KisImageWSP image, KisNodeSP activeNode, int iteration) override
@@ -104,6 +112,19 @@ protected:
             m_offset = QPointF(0, -2.5);
         }
 
+        if (iteration == m_cancelIteration) {
+            // A completed LoD 0 affine edit may still show its bilinear
+            // preview. Compare the settled projection on both sides of cancel.
+            if (!m_transformMask->staticImageCacheIsValid()) {
+                m_transformMask->forceUpdateTimedNode();
+                image->waitForDone();
+            }
+            QVERIFY(m_transformMask->staticImageCacheIsValid());
+            m_beforeProjection = m_node->projection()->convertToQImage(nullptr, image->bounds());
+            m_beforeTransform = m_transformMask->transformParams()->finalAffineTransform();
+            m_beforeCommand = image->lastExecutedCommand();
+        }
+
         // clear stats
         testingInterface()->clear();
 
@@ -130,15 +151,11 @@ protected:
                          KisResourcesSnapshotSP resources,
                          int iteration) override
     {
-        Q_UNUSED(iteration);
         Q_UNUSED(resources);
 
-        while (m_transaction.transformedNodes().isEmpty()) {
-            qDebug() << "Waiting for the transaction to appear...";
-            QTest::qWait(5);
-        }
+        QTRY_VERIFY_WITH_TIMEOUT(!m_transaction.transformedNodes().isEmpty(), 10000);
 
-        compareStats("INITIALIZATION", m_testPlan[iteration].initializationPhase);
+        compareStats("INITIALIZATION", m_testPlan[iteration].initializationPhase, iteration > 0);
 
         m_updatesHelper.startUpdateStream(image.data(), strokeId());
 
@@ -170,34 +187,46 @@ protected:
         compareStats("JOBS", m_testPlan[iteration].jobsPhase);
     }
 
-
-    void compareStats(const char *title, KisTransformMaskTestingListener::Data &expected)
+    void compareStats(const char *title, KisTransformMaskTestingListener::Data expected, bool continuing = false)
     {
         KisTransformMaskTestingListener::Data data = takeStats();
+
+        // The previous command's undo and forceUpdateTimedNode can submit
+        // two regeneration jobs. The scheduler may coalesce the second one
+        // with the first. Keep the request counts and finalization exact.
+        if (continuing && expected.recalculateStaticImage == 2 && data.recalculateStaticImage == 1) {
+            expected.recalculateStaticImage = 1;
+        }
 
         if (data != expected) {
             qDebug("FAIL: the update stats are not correct as stage \"%s\"", title);
             qDebug() << "   expected:" << expected;
             qDebug() << "   real    :" << data;
-            qFatal("compared data is not the same!");
+            QFAIL(title);
         }
     }
 
     void iterationEndedCallback(KisImageWSP image, KisNodeSP activeNode, int iteration) override
     {
-        Q_UNUSED(image);
         Q_UNUSED(activeNode);
 
         qDebug() << "Waiting for the final update...";
         /// the delay in the mask is 3000ms, so we should wait a little bit longer to catch
         /// spurious updates
         QTest::qWait(4000);
+        image->waitForDone();
         qDebug() << "(done)";
 
         //KIS_DUMP_DEVICE_2(m_node->paintDevice(), QRect(0,0,512,512), "90_ended_pd", "dd");
         //KIS_DUMP_DEVICE_2(m_node->projection(), QRect(0,0,512,512), "91_ended_proj", "dd");
 
         compareStats("FINALIZATION", m_testPlan[iteration].finalizationPhase);
+        if (iteration == m_cancelIteration) {
+            QVERIFY(m_transformMask->staticImageCacheIsValid());
+            QCOMPARE(m_transformMask->transformParams()->finalAffineTransform(), m_beforeTransform);
+            QCOMPARE(m_node->projection()->convertToQImage(nullptr, image->bounds()), m_beforeProjection);
+            QCOMPARE(image->lastExecutedCommand(), m_beforeCommand);
+        }
     }
 
     KisStrokeStrategy* createStroke(KisResourcesSnapshotSP resources,
@@ -251,6 +280,10 @@ private:
 
     KisNodeSP m_node;
     KisTransformMaskSP m_transformMask;
+    QImage m_beforeProjection;
+    int m_cancelIteration = -1;
+    QTransform m_beforeTransform;
+    const KUndo2Command *m_beforeCommand = nullptr;
 };
 
 void TransformStrokeStrategyTest::testLod2()
@@ -332,7 +365,10 @@ void TransformStrokeStrategyTest::testLod2Cancelled()
         jobs.recalculateStaticImage = 0;
 
         KisTransformMaskTestingListener::Data end;
-        end.decorateRectTriggeredStaticImageUpdate = 0;
+        // Undoing an identity preview refreshes the graph after removing the
+        // cache override, just as at LoD 0. The explicit update must coalesce
+        // that request into one recalculation with no delayed update.
+        end.decorateRectTriggeredStaticImageUpdate = 1;
         end.slotDelayedStaticImageUpdate = 0;
         end.forceUpdateTimedNode = 0;
         end.threadSafeForceStaticImageUpdate = 2;
@@ -340,14 +376,13 @@ void TransformStrokeStrategyTest::testLod2Cancelled()
         tester.m_testPlan << TestPlan{init, jobs, end};
     }
 
-    tester.testSimpleStrokeCancelled();
+    tester.testCancellation(0);
 }
 
 void TransformStrokeStrategyTest::testLod2ContinueAndCancel()
 {
     InplaceStrokeTester tester("inplace-lod2-continue-and-cancel");
     tester.setNumIterations(2);
-    tester.setCancelOnIteration(1);
     tester.m_lodLevel = 2;
 
     {
@@ -398,7 +433,7 @@ void TransformStrokeStrategyTest::testLod2ContinueAndCancel()
         tester.m_testPlan << TestPlan{init, jobs, end};
     }
 
-    tester.testSimpleStrokeCancelled();
+    tester.testCancellation(1);
 }
 
 void TransformStrokeStrategyTest::testLod0()
@@ -488,14 +523,13 @@ void TransformStrokeStrategyTest::testLod0Cancelled()
         tester.m_testPlan << TestPlan{init, jobs, end};
     }
 
-    tester.testSimpleStrokeCancelled();
+    tester.testCancellation(0);
 }
 
 void TransformStrokeStrategyTest::testLod0ContinueAndCancel()
 {
     InplaceStrokeTester tester("inplace-lod0-continue-and-cancel");
     tester.setNumIterations(2);
-    tester.setCancelOnIteration(1);
     tester.m_lodLevel = 0;
 
     {
@@ -546,7 +580,7 @@ void TransformStrokeStrategyTest::testLod0ContinueAndCancel()
         tester.m_testPlan << TestPlan{init, jobs, end};
     }
 
-    tester.testSimpleStrokeCancelled();
+    tester.testCancellation(1);
 }
 
 #define TESTRESOURCES

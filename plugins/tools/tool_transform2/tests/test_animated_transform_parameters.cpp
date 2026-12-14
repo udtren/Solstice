@@ -226,6 +226,45 @@ void KisAnimatedTransformParametersTest::testPuppetTransformSerialization()
     QVERIFY(!rotationOnly.isIdentity());
 }
 
+void KisAnimatedTransformParametersTest::testContinuedTransformSampling()
+{
+    ToolTransformArgs args;
+    const QString originalFilter = args.filterId();
+    for (auto mode : {ToolTransformArgs::FREE_TRANSFORM, ToolTransformArgs::PERSPECTIVE_4POINT}) {
+        args.setMode(mode);
+        args.setFilterId("Bicubic");
+        args.saveContinuedState();
+        args.setFilterId("NearestNeighbor");
+        QVERIFY(!args.isSameMode(*args.continuedTransform()));
+        args.restoreContinuedState();
+        QCOMPARE(args.filterId(), QStringLiteral("Bicubic"));
+        QVERIFY(args.isSameMode(*args.continuedTransform()));
+    }
+    args.setFilterId(originalFilter);
+    args.setMode(ToolTransformArgs::FREE_TRANSFORM);
+    args.saveContinuedState();
+    args.setCameraPos(QVector3D(0, 0, 512));
+    QVERIFY(!args.isSameMode(*args.continuedTransform()));
+    for (auto mode : {ToolTransformArgs::WARP, ToolTransformArgs::PUPPET}) {
+        args.setMode(mode);
+        args.setWarpType(KisWarpTransformWorker::AFFINE_TRANSFORM);
+        args.setAlpha(1.0);
+        args.saveContinuedState();
+        args.setWarpType(KisWarpTransformWorker::RIGID_TRANSFORM);
+        QVERIFY(!args.isSameMode(*args.continuedTransform()));
+        args.restoreContinuedState();
+        args.setAlpha(2.0);
+        QVERIFY(!args.isSameMode(*args.continuedTransform()));
+    }
+    args.setMode(ToolTransformArgs::CAGE);
+    args.setPixelPrecision(4);
+    args.saveContinuedState();
+    args.setPreviewPixelPrecision(16);
+    QVERIFY(args.isSameMode(*args.continuedTransform()));
+    args.setPixelPrecision(16);
+    QVERIFY(!args.isSameMode(*args.continuedTransform()));
+}
+
 void KisAnimatedTransformParametersTest::testPuppetArgsState()
 {
     ToolTransformArgs args;

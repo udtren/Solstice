@@ -5,6 +5,7 @@
  */
 
 #include "kis_node_test.h"
+#include "KisBatchNodeUpdate.h"
 #include <simpletest.h>
 #include <limits.h>
 #include "kis_types.h"
@@ -40,6 +41,48 @@ void KisNodeTest::testCreation()
     delete node;
 }
 
+void KisNodeTest::testBatchUpdates()
+{
+    TestUtil::TestGraphListener listener;
+    KisNodeSP root = new TestNodeA();
+    root->setGraphListener(&listener);
+    KisNodeSP first = new TestNodeA();
+    KisNodeSP group = new TestNodeA();
+    KisNodeSP child = new TestNodeA();
+    KisNodeSP leaf = new TestNodeA();
+    QVERIFY(root->add(first, nullptr));
+    QVERIFY(root->add(group, first));
+    QVERIFY(group->add(child, nullptr));
+    QVERIFY(child->add(leaf, nullptr));
+    const QRect a(-40, -10, 5, 5);
+    const QRect b(10, 20, 2, 3);
+    const QRect c(4, 3, 9, 1);
+    KisBatchNodeUpdate updates;
+    QVERIFY(updates.compressed().empty());
+    updates.addUpdate(leaf, a);
+    updates.addUpdate(group, c);
+    updates.addUpdate(first, c);
+    updates.addUpdate(leaf, b);
+    const auto check = [&](const KisBatchNodeUpdate &batch) {
+        const auto compressed = batch.compressed();
+        QCOMPARE(compressed.size(), size_t(2));
+        QCOMPARE(compressed[0].first, first);
+        QCOMPARE(compressed[0].second, c);
+        QCOMPARE(compressed[1].first, group);
+        QCOMPARE(compressed[1].second, a | b | c);
+    };
+    check(updates);
+    KisBatchNodeUpdate previous = updates;
+    previous.addUpdate(child, QRect());
+    const auto merged = previous | updates;
+    QCOMPARE(merged.size(), size_t(4));
+    check(merged);
+    previous.addUpdate(root, QRect());
+    previous.compress();
+    QCOMPARE(previous.size(), size_t(1));
+    QCOMPARE(previous.front().first, root);
+    QCOMPARE(previous.front().second, a | b | c);
+}
 
 void KisNodeTest::testOrdering()
 {

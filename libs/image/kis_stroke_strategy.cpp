@@ -179,6 +179,11 @@ void KisStrokeStrategy::addMutatedJob(KisStrokeJobData *data)
     addMutatedJobs({data});
 }
 
+bool KisStrokeStrategy::hasUpcomingUniqueJob() const
+{
+    return m_mutatedJobsInterface && m_mutatedJobsInterface->hasUpcomingUniqueJob(m_strokeId);
+}
+
 void KisStrokeStrategy::setExclusive(bool value)
 {
     m_exclusive = value;

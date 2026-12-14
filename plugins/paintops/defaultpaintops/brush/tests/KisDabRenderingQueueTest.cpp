@@ -582,6 +582,42 @@ void KisDabRenderingQueueTest::testByteBudget()
     }
 }
 
+void KisDabRenderingQueueTest::testMirrorAcrossBatchBoundary()
+{
+    const auto *cs = KoColorSpaceRegistry::instance()->rgb8();
+    for (bool byteLimit : {false, true}) {
+        KisDabRenderingQueue queue(cs, testResourcesFactory);
+        auto cache = new SurrogateCacheInterface();
+        queue.setCacheInterface(cache);
+        const QPointF pos(10, 10);
+        const KoColor color(Qt::red, cs);
+        const KisDabShape shape;
+        const KisPaintInformation info(pos);
+        const KisDabCacheUtils::DabRequestInfo request(color, pos, shape, info, 1.0);
+        auto source = queue.addDab(request, 1, 1);
+        QVERIFY(source);
+        source->originalDevice = queue.fetchCachedPaintDevice();
+        source->postprocessedDevice = source->originalDevice;
+        source->originalDevice->setRect(QRect(0, 0, 2, 1));
+        source->originalDevice->initialize(0);
+        source->originalDevice->data()[0] = 123;
+        queue.notifyJobFinished(source->seqNo);
+        cache->typeOverride = KisDabRenderingJob::Copy;
+        QVERIFY(!queue.addDab(request, 1, 1));
+        QVERIFY(!queue.addDab(request, 1, 1));
+        // The following independent source must not hide the cached copy at the cut.
+        cache->typeOverride = KisDabRenderingJob::Dab;
+        QVERIFY(queue.addDab(request, 1, 1));
+        auto first = queue.takeReadyDabs(true, byteLimit ? -1 : 2, nullptr, byteLimit ? 16 : ~quint64(0));
+        QCOMPARE(first.size(), 2);
+        first[0].device->mirror(true, false);
+        QCOMPARE(first[0].device->constData()[0], 0);
+        auto second = queue.takeReadyDabs(true);
+        QCOMPARE(second.size(), 1);
+        QCOMPARE(second[0].device->constData()[0], 123);
+    }
+}
+
 void KisDabRenderingQueueTest::testRunningJobs()
 {
     const KoColorSpace *cs = KoColorSpaceRegistry::instance()->rgb8();

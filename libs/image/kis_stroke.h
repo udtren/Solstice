@@ -64,6 +64,7 @@ public:
     qreal balancingRatioOverride() const;
 
     KisStrokeJobData::Sequentiality nextJobSequentiality() const;
+    bool hasUpcomingUniqueJob() const;
 
     int nextJobLevelOfDetail() const;
 

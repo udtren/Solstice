@@ -7,11 +7,18 @@
 #include "kis_node_dummies_graph.h"
 #include "kis_node_shape.h"
 #include "kis_selection_mask.h"
+#include <QHash>
 
 
 /********************************************************************/
 /*                 KisNodeDummy                                     */
 /********************************************************************/
+
+struct KisNodeDummy::VisibleChildren {
+    bool showGlobalSelection;
+    QList<KisNodeDummy *> children;
+    QHash<KisNodeDummy *, int> rows;
+};
 
 KisNodeDummy::KisNodeDummy(KisNodeShape *nodeShape, KisNodeSP node)
     : m_nodeShape(nodeShape),
@@ -84,6 +91,39 @@ bool KisNodeDummy::isGUIVisible(bool showGlobalSelection) const
     return parent() && !m_node->isFakeNode();
 }
 
+const KisNodeDummy::VisibleChildren &KisNodeDummy::visibleChildren(bool showGlobalSelection) const
+{
+    if (!m_visibleChildren || m_visibleChildren->showGlobalSelection != showGlobalSelection) {
+        auto visible = std::make_unique<VisibleChildren>();
+        visible->showGlobalSelection = showGlobalSelection;
+        visible->children.reserve(m_children.size());
+        visible->rows.reserve(m_children.size());
+        for (auto it = m_children.crbegin(); it != m_children.crend(); ++it) {
+            if ((*it)->isGUIVisible(showGlobalSelection)) {
+                visible->rows.insert(*it, visible->children.size());
+                visible->children.append(*it);
+            }
+        }
+        m_visibleChildren = std::move(visible);
+    }
+    return *m_visibleChildren;
+}
+
+int KisNodeDummy::visibleChildCount(bool showGlobalSelection) const
+{
+    return visibleChildren(showGlobalSelection).children.size();
+}
+
+KisNodeDummy *KisNodeDummy::visibleChildAt(int row, bool showGlobalSelection) const
+{
+    return visibleChildren(showGlobalSelection).children.value(row);
+}
+
+int KisNodeDummy::visibleChildRow(KisNodeDummy *child, bool showGlobalSelection) const
+{
+    return visibleChildren(showGlobalSelection).rows.value(child, -1);
+}
+
 KisNodeDummy* KisNodeDummy::at(int index) const
 {
     return m_children.at(index);
@@ -118,6 +158,7 @@ void KisNodeDummiesGraph::addNode(KisNodeDummy *node, KisNodeDummy *parent, KisN
     Q_ASSERT(!containsNode(node->node()));
 
     node->setParent(parent);
+    node->m_visibleChildren.reset();
 
     Q_ASSERT_X(parent || !m_rootDummy, "KisNodeDummiesGraph::addNode", "Trying to add second root dummy");
     Q_ASSERT_X(!parent || m_rootDummy, "KisNodeDummiesGraph::addNode", "Trying to add non-orphan child with no root dummy set");
@@ -134,6 +175,7 @@ void KisNodeDummiesGraph::addNode(KisNodeDummy *node, KisNodeDummy *parent, KisN
         Q_ASSERT(!aboveThis || parent->m_children.indexOf(aboveThis) >= 0);
 
         parent->m_children.insert(insertionIndex, node);
+        parent->m_visibleChildren.reset();
     }
 
     m_dummiesMap[node->node()] = node;
@@ -152,6 +194,7 @@ void KisNodeDummiesGraph::removeNode(KisNodeDummy *node)
     }
     else {
         parent->m_children.removeOne(node);
+        parent->m_visibleChildren.reset();
     }
 }
 

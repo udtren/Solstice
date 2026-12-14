@@ -69,6 +69,7 @@ private Q_SLOTS:
 
     void testCreation();
     void testOrdering();
+    void testBatchUpdates();
     void testSetDirty();
     void testChildNodes();
 

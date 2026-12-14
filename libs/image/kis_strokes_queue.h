@@ -87,6 +87,7 @@ public:
 
     // interface for KisStrokeStrategy only!
     void addMutatedJobs(KisStrokeId id, const QVector<KisStrokeJobData*> list) final override;
+    bool hasUpcomingUniqueJob(KisStrokeId id) const override;
 
 private:
     bool processOneJob(KisUpdaterContext &updaterContext,

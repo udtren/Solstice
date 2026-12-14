@@ -4280,3 +4280,16 @@ Format: `## YYYY-MM-DD <kind>: <subject>`, then what changed and the sources.
   master commit as adopted with the backport, so it is not reported again.
 - Checked in the application by the user on 2026-12-14: a tool shortcut
   after closing a canvas, and moving and resizing a vector shape with undo.
+
+## 2026-12-14 ingest — brush batches, transform state and layer stacks
+
+- A later queued dab source can hide a shared device across a batch cut.
+  The retained source after queue cleanup determines which copies need
+  isolation before mirroring. For small GPU batches, concurrent generation
+  jobs can sit ahead of the next freehand input.
+- The [layer stack measurements](benchmarks/layer-stack-bookkeeping.md)
+  separate update aggregation from the cold and warm costs of row lookup.
+- Resampling settings affect transform equality. Perspective edges include
+  transparent neighbours. Mask cancellation must restore the settled image
+  and history even when several requests coalesce into one regeneration.
+  See [editing and update boundaries](../gpu-engine.md#editing-and-update-boundaries).
