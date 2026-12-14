@@ -385,6 +385,8 @@ Document ownership and lifecycle are defined in
   package integrity, website publication.
 - [1.1.1 release verification](history/release-1.1.1.md): CPU performance
   and fix release, package integrity, website publication.
+- [1.2.5 release verification](history/release-1.2.5.md): group mask,
+  mirrored dab, transform, layer stack and selection border fixes.
 - [1.2.4 release verification](history/release-1.2.4.md): Transform Tool
   start under the GPU engine and Recent Images cells; a packaging retry.
 - [1.2.3 release verification](history/release-1.2.3.md): Transform,

@@ -4306,3 +4306,11 @@ Format: `## YYYY-MM-DD <kind>: <subject>`, then what changed and the sources.
 - [A drag that ends short](pitfalls/synthetic-canvas-input.md#a-result-one-step-short-has-more-than-one-cause)
   can lose its last offset in the stroke even when the input manager
   delivers every move. Check the final mask and its undo history together.
+
+## 2026-12-14 ingest: Solstice 1.2.5 released
+
+- Regular GitHub Release `v1.2.5` at `7d85188d8447` (run 49239814508);
+  record: [1.2.5 release verification](history/release-1.2.5.md).
+- Contents: PRs #127, #129, #130, #131 and #132, recorded above; the
+  website change was again only the version and release link
+  (tidalboxstudio-web #73, #74).
