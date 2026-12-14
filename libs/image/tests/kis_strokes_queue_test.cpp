@@ -1097,14 +1097,32 @@ void KisStrokesQueueTest::testUniquelyConcurrentJobs()
     { // manual test
         t.processQueue();
         t.checkJobs({"str1_dab", "str1_dab"});
+        t.processQueueNoAdd();
+
+        // A dab generation job may precede the next input. Never look
+        // through a barrier or a sequential update to find one.
+        for (auto type : {KisStrokeJobData::CONCURRENT, KisStrokeJobData::BARRIER, KisStrokeJobData::SEQUENTIAL}) {
+            queue.addJob(id1, new KisTestingStrokeJobData(type));
+            queue.addJob(id1, new KisTestingStrokeJobData(KisStrokeJobData::UNIQUELY_CONCURRENT));
+            QCOMPARE(queue.hasUpcomingUniqueJob(id1), type == KisStrokeJobData::CONCURRENT);
+            t.processQueue();
+            if (type != KisStrokeJobData::CONCURRENT) {
+                t.processQueue();
+            }
+            t.processQueueNoAdd();
+            t.checkNothing();
+        }
 
         queue.addJob(id1, new KisTestingStrokeJobData(KisStrokeJobData::CONCURRENT));
+        QVERIFY(!queue.hasUpcomingUniqueJob(id1));
         t.processQueue();
         t.checkJobs({"str1_dab"});
 
         queue.addJob(id1, new KisTestingStrokeJobData(KisStrokeJobData::UNIQUELY_CONCURRENT,
                                                   KisStrokeJobData::NORMAL, false, "ucon"));
+        QVERIFY(queue.hasUpcomingUniqueJob(id1));
         t.processQueueNoContextClear();
+        QVERIFY(!queue.hasUpcomingUniqueJob(id1));
         t.checkJobs({"str1_dab", "str1_dab_ucon"});
 
         t.processQueueNoAdd();

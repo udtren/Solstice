@@ -179,6 +179,35 @@ void KisModelIndexConverterTest::testIndexFromDummy()
     checkInvalidIndexFromDummy(m_sel2);
 }
 
+void KisModelIndexConverterTest::testVisibleRowsAfterEdits()
+{
+    m_indexConverter = new KisModelIndexConverter(m_dummiesFacade, m_nodeModel, false);
+    KisNodeDummiesGraph graph;
+    KisNodeDummy root(nullptr, m_image->root());
+    graph.addNode(&root, nullptr, nullptr);
+    auto first = new KisNodeDummy(nullptr, m_layer1);
+    auto second = new KisNodeDummy(nullptr, m_layer2);
+    auto selection = new KisNodeDummy(nullptr, m_sel1);
+    graph.addNode(first, &root, nullptr);
+    QCOMPARE(root.visibleChildCount(false), 1);
+    graph.addNode(selection, &root, first);
+    graph.addNode(second, &root, selection);
+    QCOMPARE(root.visibleChildAt(0, false), second);
+    QCOMPARE(root.visibleChildRow(first, false), 1);
+    QCOMPARE(root.visibleChildRow(selection, false), -1);
+    QCOMPARE(root.visibleChildAt(1, true), selection);
+    QCOMPARE(root.visibleChildRow(first, true), 2);
+    QCOMPARE(m_indexConverter->indexFromDummy(first).row(), 1);
+    graph.moveNode(first, &root, second);
+    QCOMPARE(m_indexConverter->indexFromDummy(first).row(), 0);
+    QCOMPARE(root.visibleChildAt(1, false), second);
+    graph.removeNode(first);
+    delete first;
+    QCOMPARE(root.visibleChildCount(false), 1);
+    QCOMPARE(root.visibleChildAt(0, false), second);
+    QVERIFY(!root.visibleChildAt(1, false));
+}
+
 void KisModelIndexConverterTest::testIndexFromAddedAllowedDummy()
 {
     m_indexConverter = new KisModelIndexConverter(m_dummiesFacade, m_nodeModel, false);

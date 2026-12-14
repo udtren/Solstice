@@ -319,11 +319,6 @@ QList<KisRenderedDab> KisDabRenderingQueue::takeReadyDabs(bool returnMutableDabs
         m_d->jobs.isEmpty() ||
         m_d->jobs.first()->type == KisDabRenderingJob::Dab);
 
-    const int copyJobAfterInclusive =
-        returnMutableDabs && !m_d->dabsHaveSeparateOriginal() ?
-            m_d->lastDabJobInQueue :
-            std::numeric_limits<int>::max();
-
     if (oneTimeLimit < 0) {
         oneTimeLimit = std::numeric_limits<int>::max();
     }
@@ -355,10 +350,6 @@ QList<KisRenderedDab> KisDabRenderingQueue::takeReadyDabs(bool returnMutableDabs
             dabBytes += bytes;
         }
 
-        if (i >= copyJobAfterInclusive) {
-            resultDevice = new KisFixedPaintDevice(*resultDevice);
-        }
-
         dab.device = resultDevice;
         dab.procedural = j->procedural;
         dab.proceduralFlips = j->proceduralFlips;
@@ -379,6 +370,20 @@ QList<KisRenderedDab> KisDabRenderingQueue::takeReadyDabs(bool returnMutableDabs
     }
 
     m_d->cleanPaintedDabs();
+
+    // A count or byte limit can split a run of copies even when a newer
+    // source has already been queued. Only the source retained by cleanup
+    // can still be shared across the cut. Mirror its returned copies once,
+    // on a private device, leaving the queue's pixels unchanged.
+    if (returnMutableDabs && !renderedDabs.isEmpty() && m_d->lastPaintedJob >= 0 && !m_d->dabsHaveSeparateOriginal()) {
+        const auto source = m_d->jobs.at(m_d->lastPaintedJob)->postprocessedDevice;
+        if (source && renderedDabs.constLast().device == source) {
+            KisFixedPaintDeviceSP copy = new KisFixedPaintDevice(*source);
+            for (auto it = renderedDabs.rbegin(); it != renderedDabs.rend() && it->device == source; ++it) {
+                it->device = copy;
+            }
+        }
+    }
 
     if (someDabsLeft) {
         *someDabsLeft = m_d->hasPreparedDabsImpl();

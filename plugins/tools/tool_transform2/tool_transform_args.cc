@@ -401,7 +401,14 @@ bool ToolTransformArgs::isSameMode(const ToolTransformArgs& other) const
 
     bool result = true;
 
+    // Reset and transform-mask cache validation both need the sampling
+    // parameters used by the active mode, even if the geometry is unchanged.
+    if (m_mode == FREE_TRANSFORM || m_mode == PERSPECTIVE_4POINT) {
+        result &= m_filter == other.m_filter || (m_filter && other.m_filter && m_filter->id() == other.m_filter->id());
+    }
+
     if (m_mode == FREE_TRANSFORM) {
+        result &= m_cameraPos.z() == other.m_cameraPos.z();
         result &= m_transformedCenter == other.m_transformedCenter;
         result &= m_originalCenter == other.m_originalCenter;
         result &= m_scaleX == other.m_scaleX;
@@ -425,6 +432,11 @@ bool ToolTransformArgs::isSameMode(const ToolTransformArgs& other) const
     } else if (m_mode == WARP || m_mode == CAGE || m_mode == PUPPET) {
         result &= m_origPoints == other.m_origPoints;
         result &= m_transfPoints == other.m_transfPoints;
+        if (m_mode == WARP || (m_mode == PUPPET && !usesPuppetMesh() && !other.usesPuppetMesh())) {
+            result &= m_warpType == other.m_warpType && m_alpha == other.m_alpha;
+        } else if (m_mode == CAGE) {
+            result &= m_pixelPrecision == other.m_pixelPrecision;
+        }
         if (m_mode == PUPPET) {
             result &= m_puppetRotations == other.m_puppetRotations;
             result &= m_puppetOrders == other.m_puppetOrders;

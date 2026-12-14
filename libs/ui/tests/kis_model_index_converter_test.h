@@ -24,6 +24,7 @@ private Q_SLOTS:
     void cleanup();
 
     void testIndexFromDummy();
+    void testVisibleRowsAfterEdits();
     void testIndexFromAddedAllowedDummy();
     void testIndexFromAddedDeniedDummy();
     void testDummyFromRow();

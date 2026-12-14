@@ -160,6 +160,8 @@ protected:
      */
     void addMutatedJob(KisStrokeJobData *data);
 
+    /// Scheduling hint for a uniquely concurrent job behind concurrent work.
+    bool hasUpcomingUniqueJob() const;
 
     // you are not supposed to change these parameters
     // after the KisStroke object has been created

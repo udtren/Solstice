@@ -52,17 +52,7 @@ KisNodeDummy* KisModelIndexConverter::dummyFromRow(int row, QModelIndex parent)
 
     // a child of the root node
     if(!parentDummy->parent()) {
-        KisNodeDummy *currentDummy = parentDummy->lastChild();
-        while(currentDummy) {
-            if(checkDummyType(currentDummy)) {
-                if(!row) {
-                    resultDummy = currentDummy;
-                    break;
-                }
-                row--;
-            }
-            currentDummy = currentDummy->prevSibling();
-        }
+        resultDummy = parentDummy->visibleChildAt(row, m_showGlobalSelection);
     }
     // a child of other layer
     else {
@@ -94,15 +84,9 @@ QModelIndex KisModelIndexConverter::indexFromDummy(KisNodeDummy *dummy)
 
     // a child of the root node
     if(!parentDummy->parent()) {
-        if(!checkDummyType(dummy)) return QModelIndex();
-
-        KisNodeDummy *currentDummy = parentDummy->lastChild();
-        while(currentDummy && currentDummy != dummy) {
-            if(checkDummyType(currentDummy)) {
-                row++;
-            }
-            currentDummy = currentDummy->prevSibling();
-        }
+        row = parentDummy->visibleChildRow(dummy, m_showGlobalSelection);
+        if (row < 0)
+            return QModelIndex();
     }
     // a child of other layer
     else {
@@ -135,14 +119,10 @@ bool KisModelIndexConverter::indexFromAddedDummy(KisNodeDummy *parentDummy,
         row = 0;
 
         parentIndex = QModelIndex();
-        KisNodeDummy *dummy = parentDummy->lastChild();
-        int toScan = parentDummy->childCount() - index;
-        while(dummy && toScan > 0) {
-            if(checkDummyType(dummy)) {
+        for (int i = parentDummy->childCount() - 1; i >= qMax(0, index); --i) {
+            if (checkDummyType(parentDummy->at(i))) {
                 row++;
             }
-            dummy = dummy->prevSibling();
-            toScan--;
         }
     }
     // everything else
@@ -167,14 +147,7 @@ int KisModelIndexConverter::rowCount(QModelIndex parent)
 
     // children of the root node
     if(!dummy->parent()) {
-        KisNodeDummy *currentDummy = dummy->lastChild();
-        while(currentDummy) {
-            if(checkDummyType(currentDummy)) {
-                numChildren++;
-            }
-
-            currentDummy = currentDummy->prevSibling();
-        }
+        numChildren = dummy->visibleChildCount(m_showGlobalSelection);
     }
     // children of other nodes
     else {

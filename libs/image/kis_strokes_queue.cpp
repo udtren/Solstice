@@ -368,6 +368,13 @@ void KisStrokesQueue::addMutatedJobs(KisStrokeId id, const QVector<KisStrokeJobD
     stroke->addMutatedJobs(list);
 }
 
+bool KisStrokesQueue::hasUpcomingUniqueJob(KisStrokeId id) const
+{
+    QMutexLocker locker(&m_d->mutex);
+    const KisStrokeSP stroke = id.toStrongRef();
+    return stroke && stroke->hasUpcomingUniqueJob();
+}
+
 void KisStrokesQueue::endStroke(KisStrokeId id)
 {
     QMutexLocker locker(&m_d->mutex);

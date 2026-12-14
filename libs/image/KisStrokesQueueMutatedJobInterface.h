@@ -19,6 +19,7 @@ public:
 
     virtual void addMutatedJobs(KisStrokeId strokeId, const QVector<KisStrokeJobData*> list) = 0;
     virtual KisLodPreferences lodPreferences() const = 0;
+    virtual bool hasUpcomingUniqueJob(KisStrokeId id) const = 0;
 };
 
 #endif // KISSTROKESQUEUEMUTATEDJOBINTERFACE_H

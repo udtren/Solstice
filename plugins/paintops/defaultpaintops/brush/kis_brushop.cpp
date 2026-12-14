@@ -42,6 +42,7 @@
 #include <KisRunnableStrokeJobData.h>
 #include <KisRunnableStrokeJobUtils.h>
 #include <KisRunnableStrokeJobsInterface.h>
+#include <tool/strokes/FreehandStrokeRunnableJobDataWithUpdate.h>
 
 #include "gpu/KisGpuBrushPainter.h"
 #include "gpu/KisGpuMaskingWorker.h"
@@ -186,7 +187,7 @@ int initialGpuUpdatePeriod()
 {
     bool valid = false;
     const int value = qEnvironmentVariableIntValue("KRITA_GPU_BRUSH_MIN_UPDATE_MS", &valid);
-    return valid ? qBound(-1, value, 100) : -1;
+    return valid ? qBound(-1, value, 100) : FreehandStrokeRunnableJobDataWithUpdate::CoalesceQueuedInput;
 }
 std::atomic<int> s_gpuUpdatePeriod{initialGpuUpdatePeriod()};
 
@@ -224,7 +225,7 @@ int KisBrushOp::gpuMinimumUpdatePeriod()
     // GPU engine (Solstice, phase 4.88): -1 lets the stroke start a batch at
     // every trigger (input or finished dab job) once the previous batch is
     // done. KRITA_GPU_BRUSH_MIN_UPDATE_MS overrides it for comparisons.
-    return s_gpuUpdatePeriod.load();
+    return qMax(-1, s_gpuUpdatePeriod.load());
 }
 
 void KisBrushOp::setGpuMinimumUpdatePeriodForTesting(int period)
@@ -356,7 +357,8 @@ std::pair<int, bool> KisBrushOp::doAsynchronousUpdate(QVector<KisRunnableStrokeJ
     // the mask and merges the projection, so batches of the few dabs that
     // CPU-generated (e.g. textured) dabs make ready at a time cost more than
     // they save (docs/agent/gpu-engine.md, "Masking brush").
-    const bool gpuPath = m_isRgbaFloatImage && KisGpuBrushPainter::supports(painter()) && !m_maskedStroke;
+    const bool gpuSupported = m_isRgbaFloatImage && KisGpuBrushPainter::supports(painter());
+    const bool gpuPath = gpuSupported && !m_maskedStroke;
     if (gpuPath) {
         m_currentUpdatePeriod = gpuMinimumUpdatePeriod();
     }
@@ -382,8 +384,7 @@ std::pair<int, bool> KisBrushOp::doAsynchronousUpdate(QVector<KisRunnableStrokeJ
             // Bound actual source bytes, not just the moving average of dab
             // execution time. Leave room in the 64 MiB GPU staging budget for
             // destination tables, clipped records and selection coverage.
-            const quint64 byteLimit =
-                m_isRgbaFloatImage && KisGpuBrushPainter::supports(painter()) ? quint64(32) << 20 : ~quint64(0);
+            const quint64 byteLimit = gpuSupported ? quint64(32) << 20 : ~quint64(0);
             state->dabsQueue = m_dabExecutor->takeReadyDabs(painter()->hasMirroring(),
                                                             dabsLimit,
                                                             &someDabsAreStillInQueue,
@@ -400,6 +401,10 @@ std::pair<int, bool> KisBrushOp::doAsynchronousUpdate(QVector<KisRunnableStrokeJ
         }
 
         const int diameter = m_dabExecutor->averageDabSize();
+        // Only opt in after starting a batch. Keep this hint across empty
+        // polls while the next dabs are being generated. Changing mirror
+        // batch boundaries can affect overlapping non-commutative blends.
+        m_coalesceSmallDabs = gpuPath && !painter()->hasMirroring() && diameter <= 96 && !someDabsAreStillInQueue;
         const qreal spacing = m_avgSpacing.rollingMean();
 
         const int idealNumRects = m_idealNumRects;
@@ -553,6 +558,10 @@ std::pair<int, bool> KisBrushOp::doAsynchronousUpdate(QVector<KisRunnableStrokeJ
         someDabsAreStillInQueue = true;
     }
 
+    if (gpuPath && m_coalesceSmallDabs) {
+        // An explicit period, including -1, always overrides coalescing.
+        return std::make_pair(s_gpuUpdatePeriod.load(), someDabsAreStillInQueue);
+    }
     return std::make_pair(m_currentUpdatePeriod, someDabsAreStillInQueue);
 }
 

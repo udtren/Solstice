@@ -21,6 +21,7 @@ private Q_SLOTS:
     void testExecutor();
     void testByteBudget_data();
     void testByteBudget();
+    void testMirrorAcrossBatchBoundary();
 };
 
 #endif // KISDABRENDERINGQUEUETEST_H
