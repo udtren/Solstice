@@ -4,6 +4,10 @@ If an internal error mentions `!sanityCheckPointer.isValid()` when closing
 a document, Solstice still saw the image after dropping the document's
 reference. Another component may release it a moment later.
 
+When you close a document, Solstice now releases the original layers and
+image held by unfinished or retained Layers docker drags. Layers copied
+to the clipboard remain available for pasting into another document.
+
 ## Collect a report
 
 1. Keep **Enable Logging for bug reports** enabled. Restart Solstice if

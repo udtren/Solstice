@@ -23,6 +23,7 @@ maintained here.
 
 | Feature | Own directory / files | Hooks in upstream files | Docs |
 | --- | --- | --- | --- |
+| Release retained layer drags on close | Regression in `libs/ui/tests/KisDocumentReplaceTest.{h,cpp}` | `libs/ui/kis_mimedata.cpp` (invalidate live drag payloads on image shutdown) | [Layer drag lifetime](document-close-diagnostics.md#layer-drags-that-outlive-the-document) |
 | Document close diagnostics | `libs/image/KisImageReferenceTracker.{h,cpp}`, `build-tools/document-close/` | `libs/image/kis_image.h`, `libs/image/CMakeLists.txt`, `libs/ui/KisDocument.cpp`, `libs/ui/tests/KisDocumentReplaceTest.{h,cpp}` | [User guide](../document-close-diagnostics.md), [development notes](document-close-diagnostics.md) |
 | Selection border movement | `plugins/tools/selectiontools/tests/scenarios/selection-border-release.json` | `libs/ui/tool/kis_tool_select_base.h` | [Moving the outline](../move-tool.md#moving-just-the-selection-outline), [regression scenario](test-control.md#selection-border-movement) |
 | Multi-layer edits and Layers docker lookups | `libs/image/KisBatchNodeUpdate.cpp`, `libs/ui/flake/kis_node_dummies_graph.{h,cpp}` | `libs/ui/kis_model_index_converter.cpp`, `plugins/tools/tool_transform2/tool_transform_args.cc`, node, model index and transform regression tests | [Editing and update boundaries](gpu-engine.md#editing-and-update-boundaries) |
