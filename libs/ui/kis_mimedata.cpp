@@ -302,10 +302,10 @@ QVariant KisMimeData::retrieveData(const QString &mimetype, QMetaType preferredT
      * we cannot load the nodes in that case, because we need signals
      * and timers. So we just skip serializing.
      */
-    if (!QApplication::instance()) return QVariant();
-
-
-    Q_ASSERT(m_nodes.size() > 0);
+    // A late request can also arrive after a layer drag's source has closed.
+    if (!QApplication::instance() || m_nodes.isEmpty()) {
+        return {};
+    }
 
     if (mimetype == "application/x-qt-image") {
         KisImageSP image = clipImageFromKritaLayers(nullptr);
@@ -546,6 +546,14 @@ QMimeData* KisMimeData::mimeForLayers(const KisNodeList &nodes, KisImageSP image
     if (sortedNodes.isEmpty()) return 0;
 
     KisMimeData* data = new KisMimeData(sortedNodes, image, QRect(), forceCopy);
+    // A drag can outlive its source document. Release the live nodes along
+    // with the image so a late drop cannot expose stale internal pointers.
+    QObject::connect(image.data(), &KisImage::sigAboutToBeDeleted, data, [data] {
+        if (data->m_image) {
+            data->m_nodes.clear();
+            data->m_image.clear();
+        }
+    });
     return data;
 }
 

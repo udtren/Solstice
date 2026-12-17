@@ -1,10 +1,11 @@
 ---
 type: pitfall
-updated: 2026-12-14
+updated: 2026-12-17
 sources:
   - "libs/global/kis_shared_ptr.h (KisWeakSharedPtr copy constructor and load)"
   - "libs/global/kis_shared.cpp (KisShared destructor)"
   - "libs/ui/KisDocument.cpp (checkImageReleaseLater)"
+  - "libs/ui/kis_mimedata.cpp (KisMimeData::mimeForLayers)"
 related:
   - strong-image-ref-during-copy.md
   - weak-pointer-map-keys.md
@@ -21,3 +22,8 @@ Create the weak pointer while a known strong owner exists. Share the
 wrapper itself across callbacks so they only read `isValid()`. Taking a
 strong image reference for a callback would change the very lifetime
 being measured. See [document close diagnostics](../../document-close-diagnostics.md).
+
+An acquisition stack identifies the owner of a strong reference. It need
+not identify the reason that owner survived. For example, a layer drag
+can retain source nodes and their image after its view disappears. Test
+that lifetime directly by keeping the MIME data alive across close.

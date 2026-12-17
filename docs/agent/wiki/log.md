@@ -4314,3 +4314,10 @@ Format: `## YYYY-MM-DD <kind>: <subject>`, then what changed and the sources.
 - Contents: PRs #127, #129, #130, #131 and #132, recorded above; the
   website change was again only the version and release link
   (tidalboxstudio-web #73, #74).
+
+## 2026-12-17 ingest — retained layer drags
+
+- Two acquisition stacks led from the layer model to live drag MIME
+  data. Holding both payloads across document destruction reproduced
+  the close assertion. See [image lifetime probes](pitfalls/image-close-probe.md)
+  and [layer drag cleanup](../document-close-diagnostics.md#layer-drags-that-outlive-the-document).

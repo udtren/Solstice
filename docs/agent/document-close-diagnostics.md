@@ -32,6 +32,20 @@ remains the signal that the weak image pointer survived the final clear.
   matching unstripped build, including the plugin that acquired the
   reference. Rebuilding it can invalidate the offsets.
 
+## Layer drags that outlive the document
+
+The 2026-12-17 Windows trace showed two live holders at the final clear,
+both acquired in `KisMimeData::KisMimeData` through `mimeForLayers` and
+`KisNodeModel::mimeData`. The weak token still reported a live image at
+five seconds. The acquisition stacks cannot tell why the drag objects
+were retained.
+
+In `libs/ui/kis_mimedata.cpp`, connect the live drag payload to the
+source image's `sigAboutToBeDeleted`. Clear the nodes and the image
+together. Late format requests must return empty data. Leave the detached
+clipboard copy from `mimeForLayersDeepCopy` usable after source close.
+Do not delete a drag object owned by Qt.
+
 ## Build and verification
 
 Follow the [development workflow](development-workflow.md) to rebuild
@@ -39,6 +53,12 @@ and install the image and UI libraries and all consumers of the inline
 hooks. In the development shell run `KisDocumentReplaceTest` with tracing
 both off and on. Its tracking test checks weak promotion, exclusion,
 reassignment and release. Also run `kis_shared_ptr_test`.
+
+`testCloseWithRetainedLayerDrags` holds two model drag payloads across
+document destruction. It checks move and copy semantics, immediate weak
+token invalidation, late data requests and an independent clipboard copy.
+For an interactive check, reorder two layers in the Layers docker, close
+the document, and check both the usage log and stderr for close warnings.
 
 On Windows, validate the launcher with
 `build-tools\document-close\run.cmd <krita-dev-root> --check`. To resolve
