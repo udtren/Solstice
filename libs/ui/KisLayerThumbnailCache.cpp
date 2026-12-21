@@ -6,9 +6,16 @@
 #include "KisLayerThumbnailCache.h"
 
 #include "kis_config.h"
+#include "kis_group_layer.h"
 #include "kis_image.h"
 #include "KisIdleTasksManager.h"
 #include "kis_layer_utils.h"
+
+#include "gpu/KisGpuMergeBatch.h"
+#ifdef HAVE_KRITA_GPU_ENGINE
+#include "gpu/KisGpuTileAccess.h"
+#include "kis_paint_device.h"
+#endif
 
 #include "KisRunnableStrokeJobUtils.h"
 #include "KisRunnableStrokeJobsInterface.h"
@@ -96,14 +103,27 @@ public:
             if (shouldRegenerateThumbnail) {
                 const int timeout = KisConfig(true).layerThumbnailGenerationTimeout();
 
-                addJobConcurrent(jobs, [node, timeout, this] () mutable {
+                addJobConcurrent(jobs, [node, timeout, this]() mutable {
+                    auto *group = qobject_cast<KisGroupLayer *>(node.data());
+#ifdef HAVE_KRITA_GPU_ENGINE
+                    // Batch reads of the group's own projection during the idle stroke.
+                    // Reuse known bounds or cover the tile extent before the first scan.
+                    // Leave a borrowed single child's device to its own thumbnail job.
+                    if (group && KisGpuMergeBatch::mayCompositeOnGpu(node)) {
+                        if (KisPaintDeviceSP device = group->lazyDestinationForSubtreeComposition()) {
+                            KisGpuTileAccess::syncToCpu(device, device->exactBoundsAmortized());
+                        }
+                    }
+#endif
                     QElapsedTimer timer;
                     timer.start();
                     QImage image = node->createPreferredThumbnail(m_maxSize, m_maxSize, Qt::KeepAspectRatio);
                     const int measuredTime = timer.elapsed();
 
-                    if (node->preferredThumbnailBoundsMode() == KisThumbnailBoundsMode::Precise &&
-                        measuredTime > timeout) {
+                    // A group's tiles can span the whole canvas even for a small drawing.
+                    // Keep the content bounds for subsequent updates and the tooltip.
+                    if (!group && node->preferredThumbnailBoundsMode() == KisThumbnailBoundsMode::Precise
+                        && measuredTime > timeout) {
                         warnUI << "WARNING: thumbnail generation for" << node->name() << "took longer than expected:" << measuredTime << "(timeout:" << timeout << ")";
                         warnUI << "         This layer's thumbnail will be rendered in imprecise mode from now on";
                         node->setPreferredThumbnailBoundsMode(KisThumbnailBoundsMode::Coarse);
@@ -256,10 +276,19 @@ void KisLayerThumbnailCache::startProvisionalThumbnail(KisNodeSP node)
      */
     if (!node || !node->parent() || node->isFakeNode())
         return;
-    if (!m_d->image || node->image() != m_d->image)
+    KisImageSP currentImage = m_d->image;
+    if (!currentImage || node->image() != currentImage.data())
         return;
     if (findRecord(m_d->cache, node) != m_d->cache.constEnd())
         return;
+
+    // Attaching the model can replay insertions for an already loaded image.
+    // Let the idle stroke batch these GPU reads. Keep the provisional preview
+    // when an open stroke (e.g. Duplicate Layer) prevents that job from running.
+    if (m_d->taskGuard.isValid() && qobject_cast<KisGroupLayer *>(node.data())
+        && KisGpuMergeBatch::mayCompositeOnGpu(node) && currentImage->isIdle()) {
+        return;
+    }
 
     const int maxSize = m_d->maxSize;
     KisNodeWSP weakNode = node;

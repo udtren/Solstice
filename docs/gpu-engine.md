@@ -104,6 +104,14 @@ document); turn Instant Preview on to keep the reduced preview.
   color profiles (LUT-based profiles, absolute colorimetric intent) use the
   CPU for the canvas display.
 
+## Group thumbnails in Layers
+
+The Layers docker fits a group's thumbnail and hover preview to the
+combined content of its visible children. After editing a child, let the
+image finish updating. The group and its parents keep this framing even
+if the first preview took a long time to generate. This also works with
+the GPU Engine turned off.
+
 ## Current benchmarks
 
 These numbers measure specific engine operations, not overall application

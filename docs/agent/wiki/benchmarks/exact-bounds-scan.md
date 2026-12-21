@@ -1,10 +1,13 @@
 ---
 type: benchmark
-updated: 2026-11-13
+updated: 2026-12-21
 sources:
   - libs/image/kis_paint_device.cc (calculateExactBounds, Impl::calculateExactBoundsTileWise, Impl::calculateExactBoundsImpl)
   - libs/image/tests/kis_paint_device_test.cpp (testExactBoundsTileWise, testExactBoundsTileWiseWrapAround)
   - libs/image/tests/KisGpuPaintDeviceTest.cpp (testExactBoundsReadsBorderTilesOnly)
+  - libs/ui/KisLayerThumbnailCache.cpp (ThumbnailsStroke, startProvisionalThumbnail)
+  - libs/ui/kis_node_model.cpp (thumbnail roles)
+  - libs/ui/tests/KisLayerThumbnailCacheTest.cpp (testGroupBoundsAfterTimeout)
   - docs/agent/gpu-engine.md ("Moved layers and groups (phase 4.112)", the scan itself)
 related:
   - move-layer-updates.md
@@ -61,3 +64,32 @@ start of a Move or Transform stroke, a visibility or property change
 (`KisNodePropertyListCommand`), precise layer thumbnails. The cache and its
 translation on `moveTo()` are unchanged
 ([pitfall](../pitfalls/exact-bounds-after-move.md)).
+
+## Group thumbnails
+
+On 2026-12-21 a native offscreen test loaded a scratch copy of a 1892x828
+RGBA F16 document on Windows 11 (RelWithDebInfo, RTX PRO 6000 Blackwell).
+The inner group's drawing measured 101x170 px in a 1920x832 tile extent.
+The table covers the first idle thumbnail pass in isolation, including the
+idle delay, with one run per configuration. Timing began after file loading.
+
+| Path | Before | After |
+| --- | ---: | ---: |
+| CPU, time to cache updates | 84 ms | 80 ms |
+| GPU, time to cache updates | 624 ms | 89 ms |
+| GPU, tiles downloaded | 7,218 | 7,218 |
+| GPU, queue submissions | 7,218 | 37 |
+
+Before the fix the inner group's 56 px row was initially correct, but the
+250 px tooltip already measured 250x108. Editing one child reduced the row
+to 56x24. With [batched reads and precise group bounds](../../gpu-engine.md#group-thumbnails-in-layers)
+the row and tooltip measured 33x56 and 148x250. Extending a child above the
+group changed them to 27x56 and 123x250. Clearing those pixels restored both.
+The automated two-group test also reduced submissions from 256 to 2 for
+both F16 and F32.
+
+The layer model was also attached before and after processing pending
+load events. Both paths took 37 GPU submissions even when the model
+replayed 406 insertions. The cached rows and hover images for the group,
+parent and sibling matched explicit precise renders on CPU and GPU after
+loading, editing, clearing and changing the thumbnail size.

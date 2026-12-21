@@ -276,6 +276,38 @@ composites:
   `KisGpuTileAccess::syncToCpu` for the update rect first, so stale tiles
   are downloaded in batches instead of one submission per tile.
 
+### Group thumbnails in Layers
+
+`ThumbnailsStroke` in `libs/ui/KisLayerThumbnailCache.cpp` keeps groups in
+`Precise` mode. A group's original can cover the entire tile grid even when
+most tiles are transparent. A slow readback used to switch later requests
+to `Coarse` mode, which uses that grid as the crop. The first cached row
+still looked correct. The tooltip changed immediately and the row changed
+on the next edit or size change. Other node types retain the configured
+`layerThumbnailGenerationTimeout` fallback (default 40 ms).
+
+For a group in a GPU-composited image, the idle job asks
+`lazyDestinationForSubtreeComposition()` for the group's own device.
+It skips the prefetch when the group borrows a single child's projection.
+`KisGpuTileAccess::syncToCpu()` batches stale tiles over
+`exactBoundsAmortized()` (cached bounds or the extent on a miss).
+This rectangle only controls prefetch. `KisLayer::createThumbnail()` still
+uses the exact bounds of `original()` for the crop. Keep the bulk read in
+the idle stroke, where writes are excluded. Provisional thumbnails and
+tooltips may run during editing. When the model delivers queued insertions
+for an idle image, groups eligible for GPU composition skip the provisional
+job if an idle task is registered. Otherwise that job can read the same
+tiles individually before the batch starts. An open Duplicate Layer stroke
+still gets a [provisional thumbnail](wiki/pitfalls/idle-tasks-wait-for-open-strokes.md).
+Ordinary bounds queries retain their
+[border scan](#moved-layers-and-groups-phase-4112).
+
+Run `libs-ui-KisLayerThumbnailCacheTest`. Its `testGroupBoundsAfterTimeout`
+forces the timeout on CPU and GPU, checks the next edit, hover size and
+provisional preview during an open stroke, and counts submissions for
+two nested GPU groups. See the
+[readback measurements](wiki/benchmarks/exact-bounds-scan.md#group-thumbnails).
+
 ### Canvas from the GPU (implemented in phase 3.2)
 
 Before enabling uploads, `checkGLInterop()` runs
@@ -2065,6 +2097,12 @@ Record the build, format, workload and result separately from earlier acceptance
       and the conversion question is back for the 8-bit document.
     - Without the environment variable and with the option unchecked
       (the normal state on this machine), the engine is active as before.
+
+25. Group thumbnails in Layers. In a wide RGBA float image, group several
+    small parts near one corner and place that group inside another group
+    with a second visible layer. Edit a part, erase the edit, hover over
+    both groups and change Thumbnail Size. After each idle update the
+    row and tooltip should frame each group's own content. Repeat on CPU.
 
 ## Phase history
 

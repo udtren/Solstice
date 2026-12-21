@@ -23,6 +23,7 @@ maintained here.
 
 | Feature | Own directory / files | Hooks in upstream files | Docs |
 | --- | --- | --- | --- |
+| Group thumbnail framing | `libs/ui/tests/KisLayerThumbnailCacheTest.cpp` | `libs/ui/KisLayerThumbnailCache.cpp` (keep group bounds precise and batch GPU reads in the idle stroke) | [User guide](../gpu-engine.md#group-thumbnails-in-layers), [development notes](gpu-engine.md#group-thumbnails-in-layers) |
 | Release retained layer drags on close | Regression in `libs/ui/tests/KisDocumentReplaceTest.{h,cpp}` | `libs/ui/kis_mimedata.cpp` (invalidate live drag payloads on image shutdown) | [Layer drag lifetime](document-close-diagnostics.md#layer-drags-that-outlive-the-document) |
 | Document close diagnostics | `libs/image/KisImageReferenceTracker.{h,cpp}`, `build-tools/document-close/` | `libs/image/kis_image.h`, `libs/image/CMakeLists.txt`, `libs/ui/KisDocument.cpp`, `libs/ui/tests/KisDocumentReplaceTest.{h,cpp}` | [User guide](../document-close-diagnostics.md), [development notes](document-close-diagnostics.md) |
 | Selection border movement | `plugins/tools/selectiontools/tests/scenarios/selection-border-release.json` | `libs/ui/tool/kis_tool_select_base.h` | [Moving the outline](../move-tool.md#moving-just-the-selection-outline), [regression scenario](test-control.md#selection-border-movement) |
