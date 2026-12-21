@@ -4321,3 +4321,11 @@ Format: `## YYYY-MM-DD <kind>: <subject>`, then what changed and the sources.
   data. Holding both payloads across document destruction reproduced
   the close assertion. See [image lifetime probes](pitfalls/image-close-probe.md)
   and [layer drag cleanup](../document-close-diagnostics.md#layer-drags-that-outlive-the-document).
+
+## 2026-12-21 ingest — group thumbnail bounds
+
+- A slow first preview changed the next group crop to the tile extent.
+  [GPU readback measurements](benchmarks/exact-bounds-scan.md#group-thumbnails)
+  cover the fix and the cost of individual submissions. The
+  [idle task](../gpu-engine.md#group-thumbnails-in-layers) keeps groups
+  precise and leaves provisional previews available during open strokes.

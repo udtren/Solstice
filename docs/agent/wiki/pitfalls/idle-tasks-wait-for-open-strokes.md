@@ -1,6 +1,6 @@
 ---
 type: pitfall
-updated: 2026-10-16
+updated: 2026-12-21
 sources:
   - libs/ui/KisLayerThumbnailCache.cpp (startProvisionalThumbnail(), ThumbnailsStroke)
   - libs/ui/kis_node_juggler_compressed.cpp (compressor, selfDestructionCompressor)
@@ -36,6 +36,12 @@ never matches `thumbnailSeqNo()`, so the idle task still regenerates it once
 the image is idle. Thumbnail now after about 30 ms. The provisional result of
 a duplicated group may show its projection while it is still being updated;
 the idle task replaces it.
+
+On loading a document, the model can also report insertions after the
+image is already idle. A GPU group with an idle task registered then skips
+the provisional job so the [idle pass can batch its reads](../benchmarks/exact-bounds-scan.md#group-thumbnails).
+The idle check only selects a scheduling path. It provides no guarantee
+that writes will stay suspended.
 
 **How to apply.** When something must react quickly to a change made inside a
 long-lived stroke (node juggler, a Move Tool stroke, transform), do not rely

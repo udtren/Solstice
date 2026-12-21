@@ -10,11 +10,20 @@
 #include <KoColorSpaceRegistry.h>
 #include <QElapsedTimer>
 #include <QPointer>
+#include <QScopeGuard>
 #include <QSignalSpy>
+#include <gpu/KisGpuMergeBatch.h>
+#ifdef HAVE_KRITA_GPU_ENGINE
+#include <KisGpuContext.h>
+#include <gpu/KisGpuTileBackend.h>
+#endif
+#include <kis_config.h>
+#include <kis_group_layer.h>
 #include <kis_image.h>
 #include <kis_node_juggler_compressed.h>
 #include <kis_paint_device.h>
 #include <kis_paint_layer.h>
+#include <kis_simple_stroke_strategy.h>
 #include <kis_undo_stores.h>
 #include <random>
 #include <simpletest.h>
@@ -25,6 +34,109 @@ class KisLayerThumbnailCacheTest : public QObject
 {
     Q_OBJECT
 private Q_SLOTS:
+    void testGroupBoundsAfterTimeout_data()
+    {
+        QTest::addColumn<QString>("depth");
+        QTest::newRow("cpu") << QStringLiteral("U8");
+#ifdef HAVE_KRITA_GPU_ENGINE
+        QTest::newRow("gpu-half") << QStringLiteral("F16");
+        QTest::newRow("gpu-float") << QStringLiteral("F32");
+#endif
+    }
+
+    void testGroupBoundsAfterTimeout()
+    {
+        QFETCH(QString, depth);
+        const bool gpu = depth != "U8";
+        const bool oldEnabled = KisGpuMergeBatch::isEnabled();
+        const int oldTimeout = KisConfig(true).layerThumbnailGenerationTimeout();
+        const auto restore = qScopeGuard([&] {
+            KisGpuMergeBatch::setEnabled(oldEnabled);
+            KisConfig(false).setLayerThumbnailGenerationTimeout(oldTimeout);
+        });
+        KisGpuMergeBatch::setEnabled(gpu);
+        // Force even a zero-millisecond job over the threshold, independent of hardware.
+        KisConfig(false).setLayerThumbnailGenerationTimeout(-1);
+#ifdef HAVE_KRITA_GPU_ENGINE
+        auto *backend = gpu ? KisGpuTileBackend::instance() : nullptr;
+        if (gpu && !backend)
+            QSKIP(qPrintable(KisGpuTileBackend::unavailableReason()));
+#endif
+        const KoColorSpace *cs = KoColorSpaceRegistry::instance()->colorSpace("RGBA", depth, QString());
+        QVERIFY(cs);
+        KisImageSP image = new KisImage(new KisSurrogateUndoStore, 1024, 512, cs, "group thumbnails");
+        KisGroupLayerSP parent = new KisGroupLayer(image, "parent", OPACITY_OPAQUE_U8);
+        KisGroupLayerSP group = new KisGroupLayer(image, "group", OPACITY_OPAQUE_U8);
+        image->addNode(parent, image->root());
+        image->addNode(group, parent);
+        auto addBlock = [&](KisGroupLayerSP owner, const QRect &rect) {
+            KisPaintLayerSP child = new KisPaintLayer(image, "part", OPACITY_OPAQUE_U8, cs);
+            child->paintDevice()->fill(rect, KoColor(Qt::red, cs));
+            image->addNode(child, owner);
+            return child;
+        };
+        addBlock(parent, QRect(288, 80, 128, 256));
+        addBlock(group, QRect(160, 80, 128, 128));
+        auto part = addBlock(group, QRect(160, 208, 128, 128));
+        image->initialRefreshGraph();
+        image->waitForDone();
+#ifdef HAVE_KRITA_GPU_ENGINE
+        if (backend)
+            backend->context().waitIdle();
+        const quint64 before = backend ? backend->context().completedValue() : 0;
+#endif
+
+        KisIdleTasksManager manager;
+        manager.setImage(image);
+        KisLayerThumbnailCache cache;
+        cache.setMaxSize(60);
+        cache.setImage(image, &manager);
+        if (gpu) {
+            // The model may still deliver queued insertions after the image has loaded.
+            cache.notifyNodeAdded(parent);
+            cache.notifyNodeAdded(group);
+        }
+        QTRY_COMPARE_WITH_TIMEOUT(cache.thumbnail(group).size(), QSize(30, 60), 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(cache.thumbnail(parent).size(), QSize(60, 60), 5000);
+        image->waitForDone();
+#ifdef HAVE_KRITA_GPU_ENGINE
+        if (backend) {
+            // Each group fits in one batch (128 tiles). No per-tile submissions.
+            QCOMPARE(backend->context().completedValue() - before, quint64(2));
+        }
+#endif
+        QCOMPARE(part->preferredThumbnailBoundsMode(), KisThumbnailBoundsMode::Coarse);
+        QCOMPARE(group->preferredThumbnailBoundsMode(), KisThumbnailBoundsMode::Precise);
+        QCOMPARE(parent->preferredThumbnailBoundsMode(), KisThumbnailBoundsMode::Precise);
+
+        // The timeout used to affect the tooltip immediately and the row on its next update.
+        QCOMPARE(group->createPreferredThumbnail(250, 250, Qt::KeepAspectRatio).size(), QSize(125, 250));
+        const QRect extra(160, 336, 128, 128);
+        part->paintDevice()->fill(extra, KoColor(Qt::blue, cs));
+        part->setDirty(extra);
+        image->waitForDone();
+        image->setModifiedWithoutUndo();
+        QTRY_COMPARE_WITH_TIMEOUT(cache.thumbnail(group).size(), QSize(20, 60), 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(cache.thumbnail(parent).size(), QSize(40, 60), 5000);
+        image->waitForDone();
+        QCOMPARE(cache.thumbnail(group).pixelColor(10, 50), QColor(Qt::blue));
+        QCOMPARE(cache.thumbnail(parent).pixelColor(30, 50).alpha(), 0);
+        QCOMPARE(group->createPreferredThumbnail(250, 250, Qt::KeepAspectRatio).size(), QSize(83, 250));
+
+        // A group inserted during an open stroke still needs the provisional path.
+        const auto stroke = image->startStroke(new KisSimpleStrokeStrategy(QLatin1String("hold-open")));
+        cache.clear();
+        cache.notifyNodeAdded(group);
+        const bool previewReady = QTest::qWaitFor(
+            [&] {
+                return cache.thumbnail(group).size() == QSize(20, 60);
+            },
+            1000);
+        image->endStroke(stroke);
+        image->waitForDone();
+        QVERIFY(previewReady);
+    }
+
     void testDestroyedNodesKeepOtherThumbnails()
     {
         const KoColorSpace *cs = KoColorSpaceRegistry::instance()->rgb8();
