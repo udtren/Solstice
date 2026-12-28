@@ -9,6 +9,8 @@
 
 #include <simpletest.h>
 #include <QCoreApplication>
+#include <QTemporaryDir>
+#include <QtEndian>
 
 #include <testui.h>
 
@@ -34,8 +36,8 @@
 #include <KoShapeStroke.h>
 #include <KoSvgTextShape.h>
 #include <KisGlobalResourcesInterface.h>
-
-
+#include <KoColorProfile.h>
+#include <psd_resource_block.h>
 
 const QString PSDMimetype = "image/vnd.adobe.photoshop";
 
@@ -431,6 +433,72 @@ void KisPSDTest::testLoadVectorShapes()
     QVERIFY(path->pathShapeId() == "RectangleShape");
     shapeStroke = qSharedPointerDynamicCast<KoShapeStroke>(shape->stroke());
     QVERIFY(!shapeStroke->isVisible());
+}
+
+void KisPSDTest::testRoundTripGuides_data()
+{
+    QTest::addColumn<int>("guideCount");
+    QTest::newRow("none") << 0;
+    QTest::newRow("one") << 1;
+    QTest::newRow("even mixed") << 2;
+    QTest::newRow("odd mixed") << 3;
+}
+
+void KisPSDTest::testRoundTripGuides()
+{
+    QFETCH(int, guideCount);
+
+    // A non-default profile makes a missed ICC resource visible on reload.
+    auto *registry = KoColorSpaceRegistry::instance();
+    const KoColorSpace *cs = registry->rgb8(registry->p709G10Profile());
+    QVERIFY(cs);
+    QScopedPointer<KisDocument> doc(KisPart::instance()->createDocument());
+    doc->setFileBatchMode(true);
+    KisImageSP image = new KisImage(new KisSurrogateUndoStore(), 64, 64, cs, "guides");
+    doc->setCurrentImage(image);
+    image->addNode(new KisPaintLayer(image, "paint", OPACITY_OPAQUE_U8), image->root());
+
+    KisGuidesConfig guides;
+    for (int i = 0; i < guideCount; ++i) {
+        guides.addGuideLine(i % 2 ? Qt::Horizontal : Qt::Vertical, 10 * (i + 1));
+    }
+    doc->setGuidesConfig(guides);
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QFile file(dir.filePath("guides.psd"));
+    QVERIFY(doc->exportDocumentSync(file.fileName(), PSDMimetype.toLatin1()));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QByteArray bytes = file.readAll();
+    file.close();
+
+    // The writer uses an empty Pascal name. The size excludes the alignment byte.
+    const auto block = bytes.indexOf(QByteArrayLiteral("8BIM\x04\x08\x00\x00"));
+    QVERIFY(block >= 0);
+    const int size = 16 + 5 * guideCount;
+    const auto end = block + 12 + size;
+    QVERIFY(bytes.size() > end);
+    QCOMPARE(qFromBigEndian<quint32>(bytes.constData() + block + 8), quint32(size));
+    if (size % 2) {
+        QCOMPARE(bytes.at(end), '\0');
+    }
+    QCOMPARE(bytes.mid(end + size % 2, 6), QByteArrayLiteral("8BIM\x04\x0f"));
+
+    GRID_GUIDE_1032 parsed;
+    QVERIFY(parsed.interpretBlock(bytes.mid(block + 12, size + size % 2)));
+
+    const auto opened = openPsdDocument(QFileInfo(file));
+    QVERIFY(opened->image());
+    // Compare individual coordinates with Qt's floating-point tolerance after the DPI conversion.
+    const auto compareGuides = [](const QList<qreal> &actual, const QList<qreal> &expected) {
+        QCOMPARE(actual.size(), expected.size());
+        for (int i = 0; i < expected.size(); ++i) {
+            QCOMPARE(actual.at(i), expected.at(i));
+        }
+    };
+    compareGuides(opened->guidesConfig().horizontalGuideLines(), guides.horizontalGuideLines());
+    compareGuides(opened->guidesConfig().verticalGuideLines(), guides.verticalGuideLines());
+    QCOMPARE(opened->image()->profile()->rawData(), cs->profile()->rawData());
 }
 
 void KisPSDTest::testRoundTripUserLocked()

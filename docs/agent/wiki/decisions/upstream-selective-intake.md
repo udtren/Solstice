@@ -1,9 +1,11 @@
 ---
 type: decision
-updated: 2026-11-09
+updated: 2026-12-28
 sources:
   - AGENTS.md ("Branch policy")
   - docs/agent/upstream-intake.md
+  - libs/psd/psd_resource_block.h (GRID_GUIDE_1032)
+  - plugins/impex/psd/tests/kis_psd_test.cpp (testRoundTripGuides)
   - AGENTS.md ("Commit authorship and Contributors")
   - \\192.168.1.37\share\upstream-krita-check (README.md, hermes/SKILL.md, reports/2026-W42.md)
 related:
@@ -58,6 +60,11 @@ still fixes crashes and file-format issues that Solstice shares.
   `<sha>~1` the parent).
 - A clean or clean-3way dry run says nothing about compiling against
   Solstice; see step 5 of [upstream-intake.md](../../upstream-intake.md).
+- For file format fixes, check the bytes against existing fixtures as well
+  as reopening the export. Both versions of U-2026W53-01 aligned the next
+  resource, but only the [Solstice adjustment](../../upstream-intake.md#ledger)
+  matched the 21-byte length and separate pad in the one-guide PSDs.
+  A non-default ICC profile lets the test detect silent fallback on import.
 - A soak with no follow-ups is not proof that a commit works. Upstream
   `ec6a328c80` (U-2026W44-11) reached its soak date with no revert or fix,
   yet it uses `QString::compare()` as a boolean without `== 0`, so every

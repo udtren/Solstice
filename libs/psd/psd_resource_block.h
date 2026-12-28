@@ -396,7 +396,11 @@ struct KRITAPSD_EXPORT GRID_GUIDE_1032 : public PSDInterpretedResource {
             }
         }
 
-        return ds.atEnd();
+        // PSDResourceBlock::read includes the alignment byte for odd guide counts.
+        if (guidesLength % 2 && !ds.atEnd()) {
+            ds.skipRawData(1);
+        }
+        return ds.status() == QDataStream::Ok && ds.atEnd();
     }
 
     bool createBlock(QByteArray &data) override
@@ -417,6 +421,10 @@ struct KRITAPSD_EXPORT GRID_GUIDE_1032 : public PSDInterpretedResource {
         Q_FOREACH(quint32 guide, horizontalGuides) {
             psdwrite(buf, quint32(guide * documentMultiplier));
             psdwrite(buf, true);
+        }
+        // Align the next resource without counting the pad in the data size.
+        if (size % 2 && !psdpad(buf, 1)) {
+            return false;
         }
         buf.close();
         return true;
