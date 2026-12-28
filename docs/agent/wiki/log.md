@@ -4329,3 +4329,12 @@ Format: `## YYYY-MM-DD <kind>: <subject>`, then what changed and the sources.
   cover the fix and the cost of individual submissions. The
   [idle task](../gpu-engine.md#group-thumbnails-in-layers) keeps groups
   precise and leaves provisional previews available during open strokes.
+
+## 2026-12-28 ingest — PSD guide padding
+
+- [W53-01](../upstream-intake.md#ledger) restored the ICC resource boundary
+  after odd guide counts. [Selective intake](decisions/upstream-selective-intake.md)
+  records why checking the declared byte count matters even when a file
+  reopens. The four PSD test suites passed. The two JPEG-compressed TIFF
+  comparisons in [known failures](pitfalls/build-format-test.md) failed at
+  the same pixels with the original and updated headers.

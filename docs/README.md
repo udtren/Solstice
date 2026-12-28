@@ -110,3 +110,9 @@ settings through saved exports.
 - [Solstice interface](ui-modernization.md): fonts, theme and widget style.
 - [Visual branding](visual-branding.md): the application and document
   icons.
+
+## PSD export with guides
+
+Solstice keeps the embedded color profile when you export a PSD with an
+odd number of guides. If a PSD from an earlier build opens with the wrong
+colors, check the profile in the original document and export a fresh copy.
