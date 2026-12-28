@@ -26,6 +26,8 @@ private Q_SLOTS:
     void testLoadText();
     void testLoadVectorShapes();
 
+    void testRoundTripGuides_data();
+    void testRoundTripGuides();
     void testRoundTripUserLocked();
     void testRoundTripGroupCollapsed();
 

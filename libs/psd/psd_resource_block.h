@@ -396,7 +396,11 @@ struct KRITAPSD_EXPORT GRID_GUIDE_1032 : public PSDInterpretedResource {
             }
         }
 
-        return ds.atEnd();
+        // PSDResourceBlock::read includes the alignment byte for odd guide counts.
+        if (guidesLength % 2 && !ds.atEnd()) {
+            ds.skipRawData(1);
+        }
+        return ds.status() == QDataStream::Ok && ds.atEnd();
     }
 
     bool createBlock(QByteArray &data) override
@@ -405,11 +409,6 @@ struct KRITAPSD_EXPORT GRID_GUIDE_1032 : public PSDInterpretedResource {
         quint32 size = 16;
         size += (horizontalGuides.size() * 5);
         size += (verticalGuides.size() * 5);
-        bool pad = size % 2 == 1;
-        if (pad) {
-            // Make sure size is even, as resource blocks need to be padded till even. See https://bugs.kde.org/show_bug.cgi?id=528266
-            size += 1;
-        }
         startBlock(buf, PSDImageResourceSection::GRID_GUIDE, size);
         psdwrite(buf, version);
         psdwrite(buf, (quint32)gridHorizontal);
@@ -423,8 +422,9 @@ struct KRITAPSD_EXPORT GRID_GUIDE_1032 : public PSDInterpretedResource {
             psdwrite(buf, quint32(guide * documentMultiplier));
             psdwrite(buf, true);
         }
-        if (pad) {
-            psdpad(buf, 1);
+        // Align the next resource without counting the pad in the data size.
+        if (size % 2 && !psdpad(buf, 1)) {
+            return false;
         }
         buf.close();
         return true;
