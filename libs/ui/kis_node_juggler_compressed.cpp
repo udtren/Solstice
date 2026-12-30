@@ -569,10 +569,10 @@ struct DuplicateLayers : public KisCommandUtils::AggregateCommand {
                 MoveNodeStructSP moveStruct = toQShared(new MoveNodeStruct(m_image, newNode, newParent, currentAbove));
                 m_updateData->addInitialUpdate(moveStruct);
 
-                addCommand(new KisImageLayerAddCommand(m_image, newNode,
-                                                       newParent,
-                                                       currentAbove,
-                                                       false, false));
+                // Layer Comps needs to distinguish a duplicate from an ordinary insertion.
+                const KisImageLayerAddCommand::Flags flags =
+                    m_mode == COPY ? KisImageLayerAddCommand::Duplicate : KisImageLayerAddCommand::None;
+                addCommand(new KisImageLayerAddCommand(m_image, newNode, newParent, currentAbove, flags));
 
                 currentAbove = newNode;
             } else if (m_mode == MOVE) {

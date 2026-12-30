@@ -626,9 +626,15 @@ void KisImage::nodeHasBeenAdded(KisNode *parent, int index, KisNodeAdditionFlags
     const auto comps = compositions();
     const bool visible = newLayersVisibleInCompositions();
     if (!comps.isEmpty()) {
-        KisLayerUtils::recursiveApplyNodes(parent->at(index), [&](KisNodeSP node) {
+        KisNodeSP added = parent->at(index);
+        // Hiding the duplicate group is enough. Keep each descendant's own
+        // eye state so showing the group again restores the copied artwork.
+        const bool keepChildVisibility =
+            !visible && flags.testFlag(KisNodeAdditionFlag::Duplicate) && qobject_cast<KisGroupLayer *>(added.data());
+        KisLayerUtils::recursiveApplyNodes(added, [&](KisNodeSP node) {
+            const bool recorded = keepChildVisibility && node != added ? node->visible(false) : visible;
             for (const auto &comp : comps)
-                comp->recordAddedNode(node, visible);
+                comp->recordAddedNode(node, recorded);
         });
     }
     m_d->signalRouter.emitNodeHasBeenAdded(parent, index, flags);

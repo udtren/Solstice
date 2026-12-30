@@ -2,6 +2,7 @@
  * SPDX-FileCopyrightText: 2026 Krita contributors
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+#include <KisImageBarrierLock.h>
 #include <KoColorSpaceRegistry.h>
 #include <atomic>
 #include <kis_group_layer.h>
@@ -19,6 +20,8 @@ class KisLayerCompositionTest : public QObject
 private Q_SLOTS:
     void testApplyAndUndo();
     void testAddedSubtreeAndCopy();
+    void testGroupVisibility_data();
+    void testGroupVisibility();
     void testConcurrentAddition();
 };
 
@@ -103,6 +106,50 @@ void KisLayerCompositionTest::testAddedSubtreeAndCopy()
     image->unlock();
     image->waitForDone();
     copy->waitForDone();
+}
+
+void KisLayerCompositionTest::testGroupVisibility_data()
+{
+    QTest::addColumn<bool>("duplicate");
+    QTest::addColumn<bool>("showAdded");
+    QTest::newRow("add-hidden") << false << false;
+    QTest::newRow("add-visible") << false << true;
+    QTest::newRow("duplicate-hidden") << true << false;
+    QTest::newRow("duplicate-visible") << true << true;
+}
+
+void KisLayerCompositionTest::testGroupVisibility()
+{
+    QFETCH(bool, duplicate);
+    QFETCH(bool, showAdded);
+    KisImageSP image = new KisImage(nullptr, 32, 32, KoColorSpaceRegistry::instance()->rgb8(), "comps");
+    {
+        KisImageBarrierLock lock(image);
+        image->setNewLayersVisibleInCompositions(showAdded);
+        auto comp = toQShared(new KisLayerComposition(image, "saved"));
+        image->addComposition(comp);
+        KisNodeSP group = new KisGroupLayer(image, "group", 255);
+        KisNodeSP nested = new KisGroupLayer(image, "hidden", 255);
+        KisNodeSP paint = new KisPaintLayer(image, "visible inside hidden group", 255);
+        nested->setVisible(false);
+        image->addNode(paint, nested);
+        image->addNode(nested, group);
+        const KisNodeAdditionFlags flags = duplicate ? KisNodeAdditionFlag::Duplicate : KisNodeAdditionFlag::None;
+        QVERIFY(image->addNode(group, image->root(), flags));
+
+        QVERIFY(group->visible() && !nested->visible() && paint->visible());
+        const auto saved = comp->visibilityMap();
+        QCOMPARE(saved.size(), 3);
+        QCOMPARE(saved.value(group->uuid()), showAdded);
+        QCOMPARE(saved.value(nested->uuid()), showAdded);
+        // Local visibility survives even when both ancestor eyes are off.
+        QCOMPARE(saved.value(paint->uuid()), showAdded || duplicate);
+        image->setNewLayersVisibleInCompositions(!showAdded);
+        image->removeNode(group);
+        image->addNode(group);
+        QCOMPARE(comp->visibilityMap(), saved);
+    }
+    image->waitForDone();
 }
 
 void KisLayerCompositionTest::testConcurrentAddition()

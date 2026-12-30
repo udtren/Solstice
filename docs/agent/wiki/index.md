@@ -1,6 +1,6 @@
 ---
 type: index
-updated: 2026-12-14
+updated: 2026-12-30
 ---
 
 # Agent wiki
@@ -67,6 +67,10 @@ Document ownership and lifecycle are defined in
 ## Pages
 
 ### Concepts
+
+- [Local and inherited layer visibility](concepts/layer-visibility.md)
+  explains why turning off a group can preserve the eyes of its children
+  and how to check this across a duplicate and a document reload.
 
 - [Reference image filter cache](concepts/reference-image-filter-cache.md): shape
   effects, preview isolation and asynchronous result ownership.

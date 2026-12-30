@@ -4338,3 +4338,10 @@ Format: `## YYYY-MM-DD <kind>: <subject>`, then what changed and the sources.
   reopens. The four PSD test suites passed. The two JPEG-compressed TIFF
   comparisons in [known failures](pitfalls/build-format-test.md) failed at
   the same pixels with the original and updated headers.
+
+## 2026-12-30 ingest — duplicated group visibility
+
+- [Local and inherited visibility](concepts/layer-visibility.md) records
+  how to distinguish two identical groups and verify their hidden children.
+  [Layer Comps](../layer-comps.md) covers duplicate insertion, overwrite
+  selection checks and the Windows docker run.

@@ -41,6 +41,8 @@ is restored; layers that no longer exist are ignored.
 - Drag selected rows to reorder them. Non-adjacent selections move as a
   block in their existing order.
 - **Overwrite** records the current layer state into all selected comps.
+  Click a single comp's name to select it without applying it. The eye
+  applies the saved state, which can replace the visibility you just set.
   **Delete** removes all selected comps. Multiple-item operations request
   confirmation.
 - Double-click a comp's name, or press F2, to rename it in place; press
@@ -53,11 +55,23 @@ These list edits are saved with the document but are not undoable.
 
 ## Newly added layers
 
-**Show added layers in all comps** controls how layers added afterwards are
-recorded in existing comps. It includes the children of added groups.
-It changes their saved visibility, not the visibility of the newly added
-layer on the canvas. Existing records are retained when a layer is moved,
-or its deletion is undone.
+**Show added layers in all comps** controls how existing comps record
+layers added afterwards. The canvas keeps its current visibility.
+
+- **On** records new layers as visible, including the contents of groups.
+- **Off** records new layers as hidden. When you duplicate a group, only
+  the outer group is hidden in existing comps. Its contents keep their
+  individual eye settings from the moment of duplication, including those
+  inside nested groups. Showing the copy again restores that combination.
+
+To make a variation, turn the setting off before duplicating the group.
+Keep the original for the existing comp. Show the copy, hide the original,
+then add a comp or select the destination comp by name and click **Overwrite**.
+If both groups are visible when you overwrite, the comp will show both.
+
+Comps track each layer by its identity. Renaming or moving a layer, or
+undoing its deletion, preserves its records. Giving a copy the original
+name does not transfer those records.
 
 The setting is on for new documents. Older .kra files load with it off,
 preserving their former behavior. The setting is saved even if the document

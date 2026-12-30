@@ -57,6 +57,7 @@ KisImageLayerAddCommand::KisImageLayerAddCommand(KisImageWSP image,
 {
     m_additionFlags.setFlag(KisNodeAdditionFlag::DontActivateNode,
                             flags.testFlag(DontActivateOnAddition));
+    m_additionFlags.setFlag(KisNodeAdditionFlag::Duplicate, flags.testFlag(Duplicate));
 }
 
 KisImageLayerAddCommand::KisImageLayerAddCommand(KisImageWSP image, KisNodeSP layer, KisNodeSP parent, quint32 index, Flags flags)
@@ -66,6 +67,7 @@ KisImageLayerAddCommand::KisImageLayerAddCommand(KisImageWSP image, KisNodeSP la
 {
     m_additionFlags.setFlag(KisNodeAdditionFlag::DontActivateNode,
                             flags.testFlag(DontActivateOnAddition));
+    m_additionFlags.setFlag(KisNodeAdditionFlag::Duplicate, flags.testFlag(Duplicate));
 }
 
 void KisImageLayerAddCommand::redo()

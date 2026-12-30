@@ -10,7 +10,10 @@ enum class KisNodeAdditionFlag
     /**
      * The node will not be set as current/selected after addition
      */
-    DontActivateNode = 0x1
+    DontActivateNode = 0x1,
+
+    /// The inserted subtree was duplicated from an existing node.
+    Duplicate = 0x2
 };
 
 Q_DECLARE_FLAGS(KisNodeAdditionFlags, KisNodeAdditionFlag)

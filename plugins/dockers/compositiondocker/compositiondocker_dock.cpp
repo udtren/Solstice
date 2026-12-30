@@ -533,7 +533,7 @@ void CompositionDockerDock::customContextMenuRequested(QPoint pos)
 void CompositionDockerDock::updateComposition()
 {
     const auto selected = selectedCompositions();
-    if (!m_canvas || selected.isEmpty())
+    if (!m_canvas || !m_state || selected.isEmpty())
         return;
     if (selected.size() > 1
         && QMessageBox::question(this,
@@ -543,14 +543,8 @@ void CompositionDockerDock::updateComposition()
                                        selected.size()))
             != QMessageBox::Yes)
         return;
-    KisImageSP image = m_canvas->image();
-    image->barrierLock(true);
-    for (const auto &comp : selected)
-        comp->store();
-    image->unlock();
-    image->setModifiedWithoutUndo();
-    Q_EMIT image->sigCompositionsChanged();
-    updateModel();
+    if (m_state && m_state->overwrite(selected))
+        updateModel();
 }
 
 void CompositionDockerDock::renameComposition()
