@@ -25,6 +25,7 @@ public:
         DoRedoUpdates = 0x1,
         DoUndoUpdates = 0x2,
         DontActivateOnAddition = 0x4,
+        Duplicate = 0x8,
     };
 
     Q_DECLARE_FLAGS(Flags, Flag)

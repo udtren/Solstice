@@ -25,6 +25,7 @@ public:
         return m_active;
     }
     void apply(KisLayerCompositionSP comp);
+    bool overwrite(const QList<KisLayerCompositionSP> &selected);
     void setExporting(bool exporting);
     void scheduleRefresh();
 Q_SIGNALS:

@@ -14,6 +14,9 @@ double-click preserved as Apply. These are implementation choices under that
 authorization, not separate user confirmations of every option.
 
 - Core: `libs/image/kis_layer_composition.*`, `kis_image.*`.
+- Duplicate insertion: `libs/ui/kis_node_juggler_compressed.cpp`,
+  `libs/image/commands/kis_image_layer_add_command.*` and
+  `libs/image/KisNodeAdditionFlags.h`.
 - Serialization: `plugins/impex/libkra/kis_kra_loader.cpp`, `kis_kra_saver.cpp`.
 - UI: `plugins/dockers/compositiondocker/` (`CompositionDocumentState.*`,
   `compositionmodel.*`, `compositiondocker_dock.*`, `wdgcompositiondocker.ui`).
@@ -74,6 +77,16 @@ moves and repeated insertion. Fake nodes are skipped. Loading nodes precedes
 loading compositions. Do not reuse the adjacent keyframe walk: that walk
 starts at the parent and includes existing siblings.
 
+The node juggler's `DuplicateLayers::COPY` path (Duplicate Layer and direct
+copies) passes `KisImageLayerAddCommand::Duplicate` through both supported
+add-command constructors as `KisNodeAdditionFlag::Duplicate`. With the
+new-layer policy off, a duplicated group gets a hidden root and descendants
+get their local `visible(false)` values from the clone at insertion. This
+includes children inside hidden subgroups. With the policy on, all new
+records remain visible. Ordinary adds and non-group duplicates use the
+policy for the whole added subtree. The flag is transient. There is no
+change to the canvas, UUID assignment or file format.
+
 Tree-reading methods (`store`, `apply`, `createApplyCommand`, visibility
 matching and cross-image composition copies) require the caller to own the
 image barrier or execute within the scheduler's protected context. Map
@@ -117,6 +130,13 @@ suspends this controller in all views, then requests a refresh after restoring
 the image. Export still uses the live image; asynchronous copied-image export
 is deferred to LC5.
 
+`CompositionDocumentState::overwrite()` checks the whole selection against
+the bound image's saved comp objects under a read-only image barrier before
+calling `store()`. A removed, repeated, foreign or transient target cancels
+the batch. Export also disables overwrite while the live image is showing
+temporary visibility. The docker keeps the selection captured before the
+confirmation dialog. Dirty marking and notification happen after unlocking.
+
 ### List model
 
 Resize layout: the six tool buttons share a `QHBoxLayout` with 2 px spacing
@@ -140,9 +160,10 @@ the previous scope. Model resets restore selected/current comps by identity.
 
 Paths on this machine: `C:\Users\udtre\Projects\krita-dev`; activate
 `env.bat` before commands. Build targets `kritacompositiondocker`,
-`kritalibkra`, `KisLayerCompositionTest`, `CompositionWorkflowTest`.
+`kritalibkra`, `KisLayerCompositionTest`, `CompositionWorkflowTest` and
+`KisNodeJugglerCompressedTest`.
 
-Run ctest with `-R "KisLayerCompositionTest|CompositionWorkflowTest"` and
+Run ctest with `-R "KisLayerCompositionTest|CompositionWorkflowTest|KisNodeJugglerCompressedTest"` and
 `--output-on-failure`, with `QT_QPA_PLATFORM=offscreen`,
 `QT_QPA_FONTDIR=C:\Windows\Fonts` and `KRITA_NO_ASSERT_MSG=1`.
 The integration test uses batch mode, explicit native MIME on save and a
@@ -172,6 +193,10 @@ ask the user to close it. Fully restart after installation.
    Saving after only delete/reorder/export-check edits retains those edits.
 6. Policy on/off: single layer, group subtree, duplicate, paste, move,
    delete/undo/redo. Existing records do not change with the policy.
+   With the policy off, save A and B, duplicate a group containing mixed
+   child visibility, hide the original and overwrite B alone. A should show
+   only the original and B only the duplicate. In A, turning the copy back
+   on should restore its individual child eyes. Repeat after reopening.
 7. Save zero comps with either policy; reopen. Open older .kra files and
    confirm false policy. Verify new files in upstream Krita if available.
 8. Two documents, two views/windows of one document; switch and close them.
@@ -179,6 +204,25 @@ ask the user to close it. Fully restart after installation.
    are preserved afterwards; unchecked comps are omitted.
 
 ## Verification record
+
+2026-12-30 (group duplication and overwrite, Windows):
+
+- `KisLayerCompositionTest::testGroupVisibility` checks both policies for
+  direct and duplicate insertion, including a hidden nested group and
+  reinsertion under the opposite policy.
+- `CompositionWorkflowTest` duplicates with the node juggler, checks unique
+  group and child UUIDs, undoes and redoes the duplicate, moves and renames
+  it, removes a child, overwrites one comp and checks switching before and
+  after a native round trip. It also checks stale and multi-target selections.
+  All three focused CTest suites passed.
+- Installed six DLLs with matching hashes (image, brush, impex, UI, libkra
+  and docker). Test control in a Windows scratch profile exercised Add,
+  Duplicate Layer, Overwrite and two previous/next cycles on a document
+  copy. Exactly one group was visible per comp and all four copied children
+  kept their local visibility. The full application exited with 0xc0000005
+  during startup on the offscreen platform before opening a document.
+  The standard Windows platform completed the check. The rest of the manual
+  checklist was not repeated.
 
 2026-11-13 (rename in place): `CompositionWorkflowTest::testModel` checks the
 editable flags, a trimmed rename through the model, and rejected empty,

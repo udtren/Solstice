@@ -4,6 +4,7 @@
  */
 #include "CompositionDocumentState.h"
 #include <KisDocument.h>
+#include <KisImageBarrierLock.h>
 #include <kis_image.h>
 #include <kis_layer_composition.h>
 #include <kis_node.h>
@@ -123,6 +124,29 @@ void CompositionDocumentState::apply(KisLayerCompositionSP comp)
     image->unlock();
     refresh();
 }
+bool CompositionDocumentState::overwrite(const QList<KisLayerCompositionSP> &selected)
+{
+    KisImageSP image = m_image;
+    if (!image || selected.isEmpty() || m_exports)
+        return false;
+
+    {
+        KisImageReadOnlyBarrierLock lock(image);
+        // The confirmation dialog can run an event loop. Validate the entire
+        // selection by identity before updating even the first comp.
+        auto remaining = image->compositions();
+        for (const auto &comp : selected) {
+            if (!comp || !remaining.removeOne(comp))
+                return false;
+        }
+        for (const auto &comp : selected)
+            comp->store();
+    }
+    image->setModifiedWithoutUndo();
+    Q_EMIT image->sigCompositionsChanged();
+    return true;
+}
+
 void CompositionDocumentState::setExporting(bool exporting)
 {
     m_exports += exporting ? 1 : -1;
